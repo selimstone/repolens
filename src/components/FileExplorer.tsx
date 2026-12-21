@@ -1,0 +1,738 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import {
+  Search,
+  ChevronRight,
+  ChevronDown,
+  Folder,
+  FolderOpen,
+  FileCode2,
+  FileJson,
+  FileText,
+  File,
+  X,
+  Copy,
+  Check,
+  Loader2,
+  AlertCircle,
+  Code2,
+  Files,
+  EyeOff,
+  PanelLeftClose,
+  PanelLeftOpen,
+} from "lucide-react";
+
+type ExplorerFile = {
+  path: string;
+  sha: string;
+  lines: number;
+};
+
+type RepositoryTreeEntry = {
+  path: string;
+  sha: string;
+  size: number;
+};
+
+type FileExplorerProps = {
+  owner: string;
+  repo: string;
+  files: ExplorerFile[];
+  repositoryTree: RepositoryTreeEntry[];
+};
+
+type TreeNode = {
+  name: string;
+  path: string;
+  type: "file" | "folder";
+  sha?: string;
+  size?: number;
+  children?: TreeNode[];
+};
+
+type OpenTab = {
+  path: string;
+  sha: string;
+  size: number;
+  content: string;
+  loading: boolean;
+  error: string;
+};
+
+const VIEWABLE_EXTENSIONS = [
+  ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs",
+  ".json", ".jsonc", ".md", ".mdx", ".txt", ".text",
+  ".css", ".scss", ".sass", ".html", ".htm",
+  ".xml", ".svg", ".yml", ".yaml", ".toml", ".ini",
+  ".sh", ".bash", ".sql", ".prisma", ".graphql", ".gql",
+  ".env.example", ".gitignore", ".gitattributes",
+  ".editorconfig", ".prettierrc", ".npmrc", ".nvmrc",
+  ".vercelignore", ".dockerignore", ".gitmodules", ".lock",
+];
+
+const VIEWABLE_FILENAMES = [
+  "LICENSE",
+  "Dockerfile",
+  "Makefile",
+  "Procfile",
+  "Justfile",
+  "Gemfile",
+  "Rakefile",
+];
+
+function isViewableFile(path: string) {
+  const filename = path.split("/").pop()?.toLowerCase() ?? "";
+
+  return (
+    VIEWABLE_FILENAMES.some(
+      (name) => name.toLowerCase() === filename
+    ) ||
+    VIEWABLE_EXTENSIONS.some((extension) =>
+      filename.endsWith(extension)
+    )
+  );
+}
+
+function getFileIcon(path: string) {
+  const filename = path.split("/").pop()?.toLowerCase() ?? "";
+
+  if (filename.endsWith(".json") || filename.endsWith(".jsonc")) {
+    return { Icon: FileJson, color: "text-amber-400" };
+  }
+
+  if (
+    [".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"].some((ext) =>
+      filename.endsWith(ext)
+    )
+  ) {
+    return { Icon: FileCode2, color: "text-blue-400" };
+  }
+
+  if (
+    [".md", ".mdx", ".txt", ".text", "license"].some((ext) =>
+      filename.endsWith(ext)
+    )
+  ) {
+    return { Icon: FileText, color: "text-emerald-400" };
+  }
+
+  if (isViewableFile(path)) {
+    return { Icon: FileText, color: "text-[#8ba5ff]" };
+  }
+
+  return { Icon: File, color: "text-[#687589]" };
+}
+
+function formatSize(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export default function FileExplorer({
+  owner,
+  repo,
+  files,
+  repositoryTree,
+}: FileExplorerProps) {
+  const [search, setSearch] = useState("");
+  const [expanded, setExpanded] = useState<string[]>([]);
+  const [tabs, setTabs] = useState<OpenTab[]>([]);
+  const [activePath, setActivePath] = useState("");
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [copied, setCopied] = useState(false);
+
+  const fileTree = useMemo(() => {
+    const root: TreeNode = {
+      name: repo,
+      path: "",
+      type: "folder",
+      children: [],
+    };
+
+    for (const file of repositoryTree) {
+      const parts = file.path.split("/");
+      let current = root;
+
+      parts.forEach((part, index) => {
+        const isFile = index === parts.length - 1;
+        const path = parts.slice(0, index + 1).join("/");
+
+        let existing = current.children?.find(
+          (node) => node.name === part
+        );
+
+        if (!existing) {
+          existing = {
+            name: part,
+            path,
+            type: isFile ? "file" : "folder",
+            ...(isFile
+              ? { sha: file.sha, size: file.size }
+              : { children: [] }),
+          };
+
+          current.children?.push(existing);
+        }
+
+        if (!isFile) current = existing;
+      });
+    }
+
+    const sortTree = (nodes: TreeNode[]) => {
+      nodes.sort((a, b) => {
+        if (a.type !== b.type) {
+          return a.type === "folder" ? -1 : 1;
+        }
+
+        return a.name.localeCompare(b.name);
+      });
+
+      nodes.forEach((node) => {
+        if (node.children) sortTree(node.children);
+      });
+    };
+
+    sortTree(root.children ?? []);
+    return root;
+  }, [repositoryTree, repo]);
+
+  const visibleTree = useMemo(() => {
+    if (!search.trim()) return fileTree.children ?? [];
+
+    const query = search.toLowerCase();
+
+    const filterNodes = (nodes: TreeNode[]): TreeNode[] => {
+      return nodes.reduce<TreeNode[]>((result, node) => {
+        if (node.type === "file") {
+          if (node.path.toLowerCase().includes(query)) {
+            result.push(node);
+          }
+          return result;
+        }
+
+        const children = filterNodes(node.children ?? []);
+
+        if (
+          children.length > 0 ||
+          node.name.toLowerCase().includes(query)
+        ) {
+          result.push({ ...node, children });
+        }
+
+        return result;
+      }, []);
+    };
+
+    return filterNodes(fileTree.children ?? []);
+  }, [fileTree, search]);
+
+  const activeTab = tabs.find((tab) => tab.path === activePath);
+
+  async function openFile(file: RepositoryTreeEntry) {
+    if (!isViewableFile(file.path)) return;
+
+    const existing = tabs.find((tab) => tab.path === file.path);
+
+    if (existing) {
+      setActivePath(file.path);
+      return;
+    }
+
+    const newTab: OpenTab = {
+      path: file.path,
+      sha: file.sha,
+      size: file.size,
+      content: "",
+      loading: true,
+      error: "",
+    };
+
+    setTabs((current) => [...current, newTab]);
+    setActivePath(file.path);
+
+    try {
+      const params = new URLSearchParams({
+        owner,
+        repo,
+        sha: file.sha,
+        path: file.path,
+      });
+
+      const response = await fetch(
+        `/api/github/file?${params.toString()}`
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Could not load file.");
+      }
+
+      setTabs((current) =>
+        current.map((tab) =>
+          tab.path === file.path
+            ? {
+                ...tab,
+                content: data.content ?? "",
+                loading: false,
+                error: "",
+              }
+            : tab
+        )
+      );
+    } catch (error) {
+      setTabs((current) =>
+        current.map((tab) =>
+          tab.path === file.path
+            ? {
+                ...tab,
+                loading: false,
+                error:
+                  error instanceof Error
+                    ? error.message
+                    : "An unexpected error occurred.",
+              }
+            : tab
+        )
+      );
+    }
+  }
+
+  function closeTab(path: string) {
+    const index = tabs.findIndex((tab) => tab.path === path);
+    const remaining = tabs.filter((tab) => tab.path !== path);
+
+    setTabs(remaining);
+
+    if (activePath === path) {
+      const nextTab = remaining[Math.max(0, index - 1)];
+      setActivePath(nextTab?.path ?? "");
+    }
+  }
+
+  function toggleFolder(path: string) {
+    setExpanded((current) =>
+      current.includes(path)
+        ? current.filter((item) => item !== path)
+        : [...current, path]
+    );
+  }
+
+  async function copyContent() {
+    if (!activeTab) return;
+
+    try {
+      await navigator.clipboard.writeText(activeTab.content);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // Clipboard erişimi başarısız olduğunda sessiz kal.
+    }
+  }
+
+  function renderTree(nodes: TreeNode[], depth = 0) {
+    return nodes.map((node) => {
+      const isExpanded =
+        search.trim() !== "" || expanded.includes(node.path);
+
+      if (node.type === "folder") {
+        const FolderIcon = isExpanded ? FolderOpen : Folder;
+
+        return (
+          <div key={node.path}>
+            <button
+              onClick={() => toggleFolder(node.path)}
+              className="flex w-full items-center gap-1.5 rounded-md py-[6px] pr-2 text-left text-[12px] text-[#aeb9ca] transition hover:bg-[#202938] hover:text-white"
+              style={{ paddingLeft: `${9 + depth * 13}px` }}
+            >
+              {isExpanded ? (
+                <ChevronDown size={13} className="shrink-0 text-[#687589]" />
+              ) : (
+                <ChevronRight size={13} className="shrink-0 text-[#687589]" />
+              )}
+
+              <FolderIcon
+                size={14}
+                className="shrink-0 text-[#8ba5ff]"
+              />
+
+              <span className="truncate">{node.name}</span>
+            </button>
+
+            {isExpanded && node.children && (
+              <div>{renderTree(node.children, depth + 1)}</div>
+            )}
+          </div>
+        );
+      }
+
+      const active = activePath === node.path;
+      const viewable = isViewableFile(node.path);
+      const { Icon, color } = getFileIcon(node.path);
+
+      return (
+        <button
+          key={node.path}
+          onClick={() => {
+            if (viewable && node.sha) {
+              openFile({
+                path: node.path,
+                sha: node.sha,
+                size: node.size ?? 0,
+              });
+            }
+          }}
+          disabled={!viewable}
+          title={
+            viewable
+              ? node.path
+              : "This file type cannot be previewed."
+          }
+          className={`group flex w-full items-center gap-2 rounded-md py-[6px] pr-2 text-left text-[12px] transition ${
+            active
+              ? "bg-[#7595f5]/15 text-[#b7c7ff]"
+              : viewable
+                ? "text-[#8994a7] hover:bg-[#202938] hover:text-white"
+                : "cursor-not-allowed text-[#526078]"
+          }`}
+          style={{ paddingLeft: `${29 + depth * 13}px` }}
+        >
+          <Icon
+            size={14}
+            className={`shrink-0 ${active ? "text-[#9eb4ff]" : color}`}
+          />
+
+          <span className="truncate">{node.name}</span>
+
+          {!viewable && (
+            <EyeOff
+              size={11}
+              className="ml-auto shrink-0 opacity-40"
+            />
+          )}
+        </button>
+      );
+    });
+  }
+
+  const totalFiles = repositoryTree.length;
+  const analyzedCount = files.length;
+const folderCount = useMemo(() => {
+  const folders = new Set<string>();
+
+  repositoryTree.forEach((file) => {
+    const parts = file.path.split("/");
+
+    for (let i = 1; i < parts.length; i++) {
+      folders.add(parts.slice(0, i).join("/"));
+    }
+  });
+
+  return folders.size;
+}, [repositoryTree]);
+
+  return (
+    <div className="overflow-hidden rounded-xl border border-[#283241] bg-[#10141c] shadow-[0_12px_40px_rgba(0,0,0,0.16)]">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#283241] bg-[#171d28] px-5 py-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-[#344052] bg-[#202938] text-[#8ba5ff]">
+            <Files size={18} />
+          </div>
+
+          <div className="min-w-0">
+            <h3 className="text-sm font-semibold text-[#edf1f7]">
+              Repository Explorer
+            </h3>
+            <p className="mt-0.5 truncate text-[11px] text-[#8994a7]">
+              {owner}/{repo}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="rounded-lg border border-[#283241] bg-[#10141c] px-3 py-2">
+            <p className="text-[10px] text-[#687589]">Files</p>
+            <p className="mt-0.5 text-sm font-semibold tabular-nums text-[#edf1f7]">
+              {totalFiles}
+            </p>
+          </div>
+
+          <div className="rounded-lg border border-[#283241] bg-[#10141c] px-3 py-2">
+            <p className="text-[10px] text-[#687589]">Analyzed</p>
+            <p className="mt-0.5 text-sm font-semibold tabular-nums text-[#8ba5ff]">
+              {analyzedCount}
+            </p>
+          </div>
+
+          <div className="rounded-lg border border-[#283241] bg-[#10141c] px-3 py-2">
+            <p className="text-[10px] text-[#687589]">Folders</p>
+            <p className="mt-0.5 text-sm font-semibold tabular-nums text-[#edf1f7]">
+              {folderCount}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Explorer body */}
+      <div className="flex min-h-[620px]">
+        {/* Sidebar */}
+        {sidebarOpen && (
+          <aside className="flex w-[250px] shrink-0 flex-col border-r border-[#283241] bg-[#131923] sm:w-[280px]">
+            <div className="flex h-11 items-center justify-between border-b border-[#283241] px-3">
+              <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#8994a7]">
+                Explorer
+              </span>
+
+              <button
+                onClick={() => setSidebarOpen(false)}
+                title="Hide sidebar"
+                className="rounded p-1.5 text-[#687589] transition hover:bg-[#202938] hover:text-white"
+              >
+                <PanelLeftClose size={14} />
+              </button>
+            </div>
+
+            <div className="border-b border-[#283241] p-3">
+              <div className="flex h-9 items-center gap-2 rounded-lg border border-[#283241] bg-[#10141c] px-3 transition focus-within:border-[#7595f5]/60">
+                <Search size={14} className="shrink-0 text-[#687589]" />
+
+                <input
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Find a file..."
+                  className="w-full min-w-0 bg-transparent text-xs text-white outline-none placeholder:text-[#687589]"
+                />
+
+                {search && (
+                  <button
+                    onClick={() => setSearch("")}
+                    className="text-[#687589] hover:text-white"
+                  >
+                    <X size={13} />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-2 py-3">
+              <div className="mb-2 flex items-center justify-between px-2">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-[#687589]">
+                  {repo}
+                </span>
+
+                <span className="text-[10px] tabular-nums text-[#526078]">
+                  {totalFiles}
+                </span>
+              </div>
+
+              {visibleTree.length > 0 ? (
+                renderTree(visibleTree)
+              ) : (
+                <p className="px-3 py-8 text-center text-xs text-[#687589]">
+                  No files found.
+                </p>
+              )}
+            </div>
+
+            <div className="border-t border-[#283241] px-3 py-3">
+              <div className="flex items-center gap-2 text-[10px] text-[#687589]">
+                <span className="size-1.5 rounded-full bg-[#48b99a]" />
+                Repository loaded
+              </div>
+            </div>
+          </aside>
+        )}
+
+        {/* Main editor */}
+        <section className="flex min-w-0 flex-1 flex-col bg-[#10141c]">
+          {/* Editor toolbar */}
+          <div className="flex h-11 shrink-0 items-center justify-between border-b border-[#283241] bg-[#131923] px-3">
+            <div className="flex min-w-0 items-center gap-2">
+              {!sidebarOpen && (
+                <button
+                  onClick={() => setSidebarOpen(true)}
+                  title="Show sidebar"
+                  className="rounded p-1.5 text-[#8994a7] transition hover:bg-[#202938] hover:text-white"
+                >
+                  <PanelLeftOpen size={15} />
+                </button>
+              )}
+
+              <Code2 size={14} className="shrink-0 text-[#8ba5ff]" />
+
+              <span className="truncate text-[11px] text-[#8994a7]">
+                {activeTab
+                  ? activeTab.path
+                  : "Select a file to start exploring"}
+              </span>
+            </div>
+
+            {activeTab && (
+              <button
+                onClick={copyContent}
+                disabled={activeTab.loading || !!activeTab.error}
+                className="ml-3 flex shrink-0 items-center gap-1.5 rounded-md border border-[#344052] px-2.5 py-1.5 text-[10px] text-[#aeb9ca] transition hover:border-[#7595f5]/50 hover:bg-[#202938] disabled:opacity-40"
+              >
+                {copied ? <Check size={12} /> : <Copy size={12} />}
+                {copied ? "Copied" : "Copy"}
+              </button>
+            )}
+          </div>
+
+          {/* Tabs */}
+          {tabs.length > 0 && (
+            <div className="flex h-10 shrink-0 overflow-x-auto border-b border-[#283241] bg-[#131923]">
+              {tabs.map((tab) => {
+                const { Icon, color } = getFileIcon(tab.path);
+                const active = activePath === tab.path;
+
+                return (
+                  <div
+                    key={tab.path}
+                    className={`group flex max-w-[210px] shrink-0 items-center gap-2 border-r border-[#283241] px-3 ${
+                      active
+                        ? "border-t-2 border-t-[#7595f5] bg-[#10141c]"
+                        : "border-t-2 border-t-transparent bg-[#131923] hover:bg-[#171d28]"
+                    }`}
+                  >
+                    <button
+                      onClick={() => setActivePath(tab.path)}
+                      className="flex min-w-0 items-center gap-2"
+                    >
+                      <Icon
+                        size={13}
+                        className={`shrink-0 ${color}`}
+                      />
+                      <span
+                        className={`truncate text-[11px] ${
+                          active ? "text-[#edf1f7]" : "text-[#8994a7]"
+                        }`}
+                      >
+                        {tab.path.split("/").pop()}
+                      </span>
+                    </button>
+
+                    <button
+                      onClick={() => closeTab(tab.path)}
+                      title="Close tab"
+                      className="shrink-0 rounded p-0.5 text-[#687589] opacity-0 transition hover:bg-[#283241] hover:text-white group-hover:opacity-100"
+                    >
+                      <X size={12} />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Content */}
+          <div className="min-h-[520px] flex-1 overflow-hidden">
+            {!activeTab ? (
+              <div className="flex min-h-[520px] flex-col items-center justify-center px-6 text-center">
+                <div className="mb-5 flex size-16 items-center justify-center rounded-2xl border border-[#344052] bg-[#171d28] text-[#7595f5]">
+                  <Files size={28} strokeWidth={1.5} />
+                </div>
+
+                <h4 className="text-sm font-semibold text-[#edf1f7]">
+                  Explore your codebase
+                </h4>
+
+                <p className="mt-2 max-w-[300px] text-xs leading-6 text-[#8994a7]">
+                  Select a file from the repository tree to inspect its
+                  contents. You can open multiple files and switch between
+                  tabs.
+                </p>
+
+                <div className="mt-6 flex items-center gap-4 text-[10px] text-[#687589]">
+                  <span className="flex items-center gap-1.5">
+                    <Folder size={12} className="text-[#8ba5ff]" />
+                    {folderCount} folders
+                  </span>
+
+                  <span className="flex items-center gap-1.5">
+                    <FileCode2 size={12} className="text-blue-400" />
+                    {totalFiles} files
+                  </span>
+                </div>
+              </div>
+            ) : activeTab.loading ? (
+              <div className="flex min-h-[520px] items-center justify-center gap-3 text-xs text-[#8994a7]">
+                <Loader2 size={17} className="animate-spin text-[#8ba5ff]" />
+                Loading {activeTab.path.split("/").pop()}...
+              </div>
+            ) : activeTab.error ? (
+              <div className="flex min-h-[520px] flex-col items-center justify-center gap-3 px-6 text-center">
+                <AlertCircle size={25} className="text-[#e17887]" />
+                <p className="text-xs text-[#e17887]">
+                  {activeTab.error}
+                </p>
+                <button
+                  onClick={() => closeTab(activeTab.path)}
+                  className="rounded-md border border-[#344052] px-3 py-1.5 text-[11px] text-[#aeb9ca] hover:bg-[#202938]"
+                >
+                  Close tab
+                </button>
+              </div>
+            ) : (
+              <div className="h-full max-h-[620px] overflow-auto">
+                <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[#283241] bg-[#10141c]/95 px-4 py-2 backdrop-blur">
+                  <span className="text-[10px] text-[#687589]">
+                    {activeTab.path}
+                  </span>
+
+                  <span className="text-[10px] tabular-nums text-[#687589]">
+                    {activeTab.content.split("\n").length} lines ·{" "}
+                    {formatSize(activeTab.size)}
+                  </span>
+                </div>
+
+                <pre className="min-w-max py-4 font-mono text-[12px] leading-[23px]">
+                  {activeTab.content.split("\n").map((line, index) => (
+                    <div
+                      key={index}
+                      className="flex min-h-[23px] hover:bg-[#171d28]"
+                    >
+                      <span className="sticky left-0 w-14 shrink-0 select-none border-r border-[#283241] bg-[#10141c] pr-4 text-right text-[10px] text-[#526078]">
+                        {index + 1}
+                      </span>
+
+                      <code className="whitespace-pre px-4 text-[#c7d1df]">
+                        {line || " "}
+                      </code>
+                    </div>
+                  ))}
+                </pre>
+              </div>
+            )}
+          </div>
+
+          {/* Status bar */}
+          <div className="flex min-h-7 shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[#283241] bg-[#131923] px-3 py-1.5">
+            <div className="flex items-center gap-3 text-[10px] text-[#687589]">
+              <span className="flex items-center gap-1.5">
+                <span className="size-1.5 rounded-full bg-[#48b99a]" />
+                RepoLens
+              </span>
+
+              {activeTab && (
+                <>
+                  <span>{activeTab.path.split(".").pop()?.toUpperCase()}</span>
+                  <span>
+                    {activeTab.content.split("\n").length} lines
+                  </span>
+                </>
+              )}
+            </div>
+
+            <span className="text-[10px] text-[#526078]">
+              {tabs.length} open {tabs.length === 1 ? "tab" : "tabs"}
+            </span>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}

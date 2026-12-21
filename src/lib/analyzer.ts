@@ -1,0 +1,685 @@
+
+import ts from "typescript";
+
+export type SourceFileInput = {
+  path: string;
+  content: string;
+};
+
+type PathMapping = {
+  pattern: string;
+  targets: string[];
+};
+
+const LARGE_FILE_THRESHOLD = 300;
+const HIGH_COMPLEXITY_THRESHOLD = 20;
+
+function normalizePath(filePath: string): string {
+  const parts: string[] = [];
+
+  for (const part of filePath.replace(/\\/g, "/").split("/")) {
+    if (!part || part === ".") continue;
+
+    if (part === "..") {
+      parts.pop();
+    } else {
+      parts.push(part);
+    }
+  }
+
+  return parts.join("/");
+}
+
+function getPathMappings(tsconfigContent: string | null): {
+  baseUrl: string;
+  mappings: PathMapping[];
+} {
+  if (!tsconfigContent) {
+    return { baseUrl: "", mappings: [] };
+  }
+
+  const parsed = ts.parseConfigFileTextToJson(
+    "tsconfig.json",
+    tsconfigContent
+  );
+
+  if (parsed.error || !parsed.config) {
+    return { baseUrl: "", mappings: [] };
+  }
+
+  const options = parsed.config.compilerOptions ?? {};
+
+  const baseUrl =
+    typeof options.baseUrl === "string"
+      ? normalizePath(options.baseUrl)
+      : "";
+
+  const paths = options.paths ?? {};
+
+  const mappings: PathMapping[] = Object.entries(paths)
+    .filter(
+      ([pattern, targets]) =>
+        typeof pattern === "string" &&
+        Array.isArray(targets) &&
+        targets.every((target) => typeof target === "string")
+    )
+    .map(([pattern, targets]) => ({
+      pattern,
+      targets: targets as string[],
+    }));
+
+  return { baseUrl, mappings };
+}
+
+function matchPathPattern(
+  pattern: string,
+  specifier: string
+): string | null {
+  const wildcardIndex = pattern.indexOf("*");
+
+  if (wildcardIndex === -1) {
+    return pattern === specifier ? "" : null;
+  }
+
+  const prefix = pattern.slice(0, wildcardIndex);
+  const suffix = pattern.slice(wildcardIndex + 1);
+
+  if (
+    !specifier.startsWith(prefix) ||
+    !specifier.endsWith(suffix) ||
+    specifier.length < prefix.length + suffix.length
+  ) {
+    return null;
+  }
+
+  return specifier.slice(
+    prefix.length,
+    specifier.length - suffix.length
+  );
+}
+
+function getImportCandidates(
+  importer: string,
+  specifier: string,
+  baseUrl: string,
+  mappings: PathMapping[]
+): string[] {
+  const candidates: string[] = [];
+
+  if (specifier.startsWith(".")) {
+    const importerParts = importer.split("/");
+    importerParts.pop();
+
+    candidates.push(
+      normalizePath([...importerParts, specifier].join("/"))
+    );
+
+    return candidates;
+  }
+
+  for (const mapping of mappings) {
+    const matchedValue = matchPathPattern(
+      mapping.pattern,
+      specifier
+    );
+
+    if (matchedValue === null) continue;
+
+    for (const target of mapping.targets) {
+      const substituted = target.replace("*", matchedValue);
+
+      candidates.push(
+        normalizePath(
+          [baseUrl, substituted].filter(Boolean).join("/")
+        )
+      );
+    }
+  }
+
+  return [...new Set(candidates)];
+}
+
+function resolveImport(
+  importer: string,
+  specifier: string,
+  filePaths: Set<string>,
+  baseUrl: string,
+  mappings: PathMapping[]
+): string | null {
+  const basePaths = getImportCandidates(
+    importer,
+    specifier,
+    baseUrl,
+    mappings
+  );
+
+  const extensions = [".ts", ".tsx", ".js", ".jsx"];
+
+  for (const basePath of basePaths) {
+    const candidates = [
+      basePath,
+      ...extensions.map((ext) => basePath + ext),
+      ...extensions.map((ext) => `${basePath}/index${ext}`),
+    ];
+
+    for (const candidate of candidates) {
+      if (filePaths.has(candidate)) {
+        return candidate;
+      }
+    }
+  }
+
+  return null;
+}
+
+function calculateComplexity(source: ts.SourceFile): number {
+  let complexity = 1;
+
+  function visit(node: ts.Node) {
+    if (
+      ts.isIfStatement(node) ||
+      ts.isForStatement(node) ||
+      ts.isForInStatement(node) ||
+      ts.isForOfStatement(node) ||
+      ts.isWhileStatement(node) ||
+      ts.isDoStatement(node) ||
+      ts.isCatchClause(node) ||
+      ts.isConditionalExpression(node)
+    ) {
+      complexity++;
+    }
+
+    if (
+      ts.isCaseClause(node) &&
+      node.expression.kind !== ts.SyntaxKind.DefaultKeyword
+    ) {
+      complexity++;
+    }
+
+    if (ts.isBinaryExpression(node)) {
+      const operator = node.operatorToken.kind;
+
+      if (
+        operator === ts.SyntaxKind.AmpersandAmpersandToken ||
+        operator === ts.SyntaxKind.BarBarToken ||
+        operator === ts.SyntaxKind.QuestionQuestionToken
+      ) {
+        complexity++;
+      }
+    }
+
+    ts.forEachChild(node, visit);
+  }
+
+  visit(source);
+
+  return complexity;
+}
+
+function getEntryPoints(filePaths: string[]): string[] {
+  return filePaths.filter((filePath) => {
+    const path = filePath.toLowerCase();
+
+    // Next.js App Router entry points
+    if (
+      /(?:^|\/)app\/.*\/?(page|layout|route|loading|error|not-found|template|default|global-error)\.(tsx?|jsx?)$/.test(
+        path
+      )
+    ) {
+      return true;
+    }
+
+    // Next.js Pages Router: page files are entry points
+    if (
+      /(?:^|\/)pages\/.+\.(tsx?|jsx?)$/.test(path) &&
+      !/(?:^|\/)pages\/(?:_app|_document)\.(tsx?|jsx?)$/.test(path)
+    ) {
+      return true;
+    }
+
+    // Conventional application entry points
+    if (
+      /(?:^|\/)(index|main|server|client)\.(tsx?|jsx?)$/.test(path)
+    ) {
+      return true;
+    }
+
+    // Framework-level entry points
+    if (
+      /(?:^|\/)(middleware|instrumentation|proxy)\.(ts|js)$/.test(
+        path
+      )
+    ) {
+      return true;
+    }
+
+    return false;
+  });
+}
+
+function findUnusedFiles(
+  filePaths: string[],
+  edges: {
+    source: string;
+    target: string;
+    specifier: string;
+  }[]
+): string[] {
+  const entryPoints = getEntryPoints(filePaths);
+
+  // No reliable entry point means we should not guess.
+  if (entryPoints.length === 0) {
+    return [];
+  }
+
+  const adjacency = new Map<string, string[]>();
+
+  for (const filePath of filePaths) {
+    adjacency.set(filePath, []);
+  }
+
+  for (const edge of edges) {
+    adjacency.get(edge.source)?.push(edge.target);
+  }
+
+  const reachable = new Set<string>();
+  const queue = [...entryPoints];
+
+  while (queue.length > 0) {
+    const current = queue.shift()!;
+
+    if (reachable.has(current)) continue;
+
+    reachable.add(current);
+
+    for (const dependency of adjacency.get(current) ?? []) {
+      if (!reachable.has(dependency)) {
+        queue.push(dependency);
+      }
+    }
+  }
+
+  return filePaths.filter((filePath) => {
+    if (reachable.has(filePath)) return false;
+
+    // Declaration files are not treated as unused.
+    if (/\.d\.ts$/i.test(filePath)) return false;
+
+    // Configuration and tooling files are not application modules.
+    if (
+      /(^|\/)(next|vite|vitest|jest|eslint|postcss|tailwind|prettier|babel|webpack|tsconfig|postcss)\.config\./i.test(
+        filePath
+      )
+    ) {
+      return false;
+    }
+
+    return true;
+  });
+}
+
+export function analyzeRepository(
+  files: SourceFileInput[],
+  tsconfigContent: string | null = null
+) {
+  const normalizedFiles = files.map((file) => ({
+    ...file,
+    path: normalizePath(file.path),
+  }));
+
+  const filePaths = new Set(
+    normalizedFiles.map((file) => file.path)
+  );
+
+  const { baseUrl, mappings } = getPathMappings(tsconfigContent);
+
+  const analyzedFiles = normalizedFiles.map((file) => {
+    const source = ts.createSourceFile(
+      file.path,
+      file.content,
+      ts.ScriptTarget.Latest,
+      true
+    );
+
+    const imports: string[] = [];
+    const components: string[] = [];
+
+    let stateHooks = 0;
+    let jsxElements = 0;
+    let functions = 0;
+
+    function visit(node: ts.Node) {
+      if (
+        ts.isImportDeclaration(node) ||
+        ts.isExportDeclaration(node)
+      ) {
+        const moduleName = node.moduleSpecifier;
+
+        if (moduleName && ts.isStringLiteral(moduleName)) {
+          imports.push(moduleName.text);
+        }
+      }
+
+      // Dynamic import() and require("...")
+      if (ts.isCallExpression(node)) {
+        const firstArgument = node.arguments[0];
+
+        if (
+          firstArgument &&
+          ts.isStringLiteral(firstArgument)
+        ) {
+          if (
+            node.expression.kind === ts.SyntaxKind.ImportKeyword
+          ) {
+            imports.push(firstArgument.text);
+          }
+
+          if (
+            ts.isIdentifier(node.expression) &&
+            node.expression.text === "require"
+          ) {
+            imports.push(firstArgument.text);
+          }
+        }
+      }
+
+      if (
+        ts.isCallExpression(node) &&
+        ts.isIdentifier(node.expression) &&
+        ["useState", "useReducer"].includes(node.expression.text)
+      ) {
+        stateHooks++;
+      }
+
+      if (
+        ts.isFunctionDeclaration(node) ||
+        ts.isArrowFunction(node) ||
+        ts.isFunctionExpression(node)
+      ) {
+        functions++;
+      }
+
+      if (
+        ts.isJsxElement(node) ||
+        ts.isJsxSelfClosingElement(node)
+      ) {
+        jsxElements++;
+      }
+
+      if (
+        ts.isFunctionDeclaration(node) &&
+        node.name &&
+        /^[A-Z]/.test(node.name.text) &&
+        containsJSX(node)
+      ) {
+        components.push(node.name.text);
+      }
+
+      if (
+        ts.isVariableDeclaration(node) &&
+        ts.isIdentifier(node.name) &&
+        /^[A-Z]/.test(node.name.text) &&
+        node.initializer &&
+        (
+          ts.isArrowFunction(node.initializer) ||
+          ts.isFunctionExpression(node.initializer)
+        ) &&
+        containsJSX(node.initializer)
+      ) {
+        components.push(node.name.text);
+      }
+
+      ts.forEachChild(node, visit);
+    }
+
+    visit(source);
+
+    const parseDiagnostics = (
+      source as ts.SourceFile & {
+        parseDiagnostics: readonly ts.Diagnostic[];
+      }
+    ).parseDiagnostics;
+
+    const parseErrors = parseDiagnostics.map((diagnostic) => {
+      const message = ts.flattenDiagnosticMessageText(
+        diagnostic.messageText,
+        "\n"
+      );
+
+      const position =
+        diagnostic.start !== undefined
+          ? source.getLineAndCharacterOfPosition(diagnostic.start)
+          : null;
+
+      return {
+        message,
+        line: position ? position.line + 1 : null,
+        column: position ? position.character + 1 : null,
+      };
+    });
+
+    return {
+      path: file.path,
+      lines: file.content.split("\n").length,
+      imports,
+      components,
+      stateHooks,
+      jsxElements,
+      functions,
+      complexity: calculateComplexity(source),
+      parseErrors,
+      hasErrors: parseErrors.length > 0,
+    };
+  });
+
+  const allImports = analyzedFiles.flatMap((file) =>
+    file.imports.map((dependency) => ({
+      file: file.path,
+      dependency,
+    }))
+  );
+
+  const allComponents = analyzedFiles.flatMap((file) =>
+    file.components.map((name) => ({
+      name,
+      file: file.path,
+    }))
+  );
+
+  const dependencyEdges: {
+    source: string;
+    target: string;
+    specifier: string;
+  }[] = [];
+
+  const unresolvedImports: {
+    file: string;
+    dependency: string;
+  }[] = [];
+
+  const externalDependencies = new Set<string>();
+
+  for (const file of analyzedFiles) {
+    for (const specifier of file.imports) {
+      const isRelative = specifier.startsWith(".");
+
+      const matchesAlias = mappings.some(
+        (mapping) =>
+          matchPathPattern(mapping.pattern, specifier) !== null
+      );
+
+      const isLocalAlias =
+        !isRelative &&
+        (matchesAlias || specifier.startsWith("@/"));
+
+      if (isRelative || isLocalAlias) {
+        const resolvedPath = resolveImport(
+          file.path,
+          specifier,
+          filePaths,
+          baseUrl,
+          mappings
+        );
+
+        if (resolvedPath) {
+          dependencyEdges.push({
+            source: file.path,
+            target: resolvedPath,
+            specifier,
+          });
+        } else {
+          unresolvedImports.push({
+            file: file.path,
+            dependency: specifier,
+          });
+        }
+      } else {
+        externalDependencies.add(specifier);
+      }
+    }
+  }
+
+  const dependencyGraph = {
+    nodes: analyzedFiles.map((file) => ({
+      id: file.path,
+      label: file.path.split("/").pop() || file.path,
+      path: file.path,
+      lines: file.lines,
+    })),
+    edges: dependencyEdges.map((edge, index) => ({
+      id: `edge-${index}`,
+      source: edge.source,
+      target: edge.target,
+      specifier: edge.specifier,
+    })),
+  };
+
+  const adjacency = new Map<string, string[]>();
+
+  for (const file of analyzedFiles) {
+    adjacency.set(file.path, []);
+  }
+
+  for (const edge of dependencyEdges) {
+    adjacency.get(edge.source)?.push(edge.target);
+  }
+
+  const visited = new Set<string>();
+  const active = new Set<string>();
+  const stack: string[] = [];
+
+  const circularDependencies: string[][] = [];
+  const cycleKeys = new Set<string>();
+
+  function detectCycles(file: string) {
+    if (active.has(file)) {
+      const startIndex = stack.indexOf(file);
+
+      if (startIndex !== -1) {
+        const cycle = stack.slice(startIndex);
+        const key = [...cycle].sort().join("|");
+
+        if (!cycleKeys.has(key)) {
+          cycleKeys.add(key);
+          circularDependencies.push([...cycle, file]);
+        }
+      }
+
+      return;
+    }
+
+    if (visited.has(file)) return;
+
+    visited.add(file);
+    active.add(file);
+    stack.push(file);
+
+    for (const dependency of adjacency.get(file) ?? []) {
+      detectCycles(dependency);
+    }
+
+    stack.pop();
+    active.delete(file);
+  }
+
+  for (const file of analyzedFiles) {
+    detectCycles(file.path);
+  }
+
+  const largeFiles = analyzedFiles
+    .filter((file) => file.lines >= LARGE_FILE_THRESHOLD)
+    .sort((a, b) => b.lines - a.lines);
+
+  const highComplexityFiles = analyzedFiles
+    .filter(
+      (file) => file.complexity >= HIGH_COMPLEXITY_THRESHOLD
+    )
+    .sort((a, b) => b.complexity - a.complexity);
+
+  const unusedFiles = findUnusedFiles(
+    analyzedFiles.map((file) => file.path),
+    dependencyEdges
+  );
+
+  const syntaxErrors = analyzedFiles
+    .filter((file) => file.hasErrors)
+    .map((file) => ({
+      path: file.path,
+      errors: file.parseErrors,
+    }));
+
+  return {
+    summary: {
+      totalFiles: analyzedFiles.length,
+      totalLines: analyzedFiles.reduce(
+        (sum, file) => sum + file.lines,
+        0
+      ),
+      totalImports: allImports.length,
+      totalComponents: allComponents.length,
+      filesWithErrors: syntaxErrors.length,
+      totalDependencies: dependencyEdges.length,
+      externalDependencies: externalDependencies.size,
+      unresolvedImports: unresolvedImports.length,
+      circularDependencies: circularDependencies.length,
+    },
+    files: analyzedFiles,
+    imports: allImports,
+    components: allComponents,
+    dependencyGraph,
+    unresolvedImports,
+    externalDependencies: [...externalDependencies],
+    circularDependencies,
+    codeHealth: {
+      thresholds: {
+        largeFile: LARGE_FILE_THRESHOLD,
+        highComplexity: HIGH_COMPLEXITY_THRESHOLD,
+      },
+      largeFiles,
+      highComplexityFiles,
+      unusedFiles,
+      syntaxErrors,
+    },
+  };
+}
+
+function containsJSX(node: ts.Node): boolean {
+  let found = false;
+
+  function visit(child: ts.Node) {
+    if (
+      ts.isJsxElement(child) ||
+      ts.isJsxSelfClosingElement(child)
+    ) {
+      found = true;
+      return;
+    }
+
+    if (!found) {
+      ts.forEachChild(child, visit);
+    }
+  }
+
+  visit(node);
+  return found;
+}
