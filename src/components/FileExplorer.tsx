@@ -36,10 +36,11 @@ type RepositoryTreeEntry = {
 };
 
 type FileExplorerProps = {
-  owner: string;
-  repo: string;
-  files: ExplorerFile[];
-  repositoryTree: RepositoryTreeEntry[];
+  owner?: string;
+  repo?: string;
+  files?: ExplorerFile[];
+  repositoryTree?: RepositoryTreeEntry[];
+  demo?: boolean;
 };
 
 type TreeNode = {
@@ -80,6 +81,110 @@ const VIEWABLE_FILENAMES = [
   "Gemfile",
   "Rakefile",
 ];
+const DEMO_TREE: RepositoryTreeEntry[] = [
+  { path: "README.md", sha: "demo-1", size: 850 },
+  { path: "package.json", sha: "demo-2", size: 620 },
+  { path: "tsconfig.json", sha: "demo-3", size: 450 },
+  { path: "next.config.ts", sha: "demo-4", size: 280 },
+  { path: "src/app/page.tsx", sha: "demo-5", size: 1250 },
+  { path: "src/components/Navbar.tsx", sha: "demo-6", size: 780 },
+  { path: "src/lib/utils.ts", sha: "demo-7", size: 340 },
+];
+
+const DEMO_CONTENT: Record<string, string> = {
+  "README.md": `# RepoLens Starter
+
+Welcome to the RepoLens demo workspace.
+
+Explore this example project without connecting a GitHub account.
+
+## Features
+
+- Repository exploration
+- File preview
+- Multiple editor tabs
+- Code structure overview
+
+This is a sample project for visitors.`,
+
+  "package.json": `{
+  "name": "repolens-starter",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start"
+  },
+  "dependencies": {
+    "next": "^16.0.0",
+    "react": "^19.0.0",
+    "lucide-react": "latest"
+  }
+}`,
+
+  "tsconfig.json": `{
+  "compilerOptions": {
+    "target": "ES2017",
+    "lib": ["dom", "dom.iterable", "esnext"],
+    "strict": true,
+    "noEmit": true,
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "jsx": "preserve"
+  }
+}`,
+
+  "next.config.ts": `import type { NextConfig } from "next";
+
+const nextConfig: NextConfig = {
+  reactStrictMode: true,
+};
+
+export default nextConfig;`,
+
+  "src/app/page.tsx": `import Navbar from "@/components/Navbar";
+
+export default function Home() {
+  return (
+    <main>
+      <Navbar />
+
+      <section>
+        <h1>Welcome to RepoLens</h1>
+        <p>Explore your codebase.</p>
+      </section>
+    </main>
+  );
+}`,
+
+  "src/components/Navbar.tsx": `export default function Navbar() {
+  return (
+    <nav className="flex items-center justify-between p-4">
+      <span className="font-semibold">
+        RepoLens
+      </span>
+
+      <div className="flex gap-4">
+        <a href="/">Home</a>
+        <a href="/about">About</a>
+      </div>
+    </nav>
+  );
+}`,
+
+  "src/lib/utils.ts": `export function formatDate(date: Date) {
+  return new Intl.DateTimeFormat("en-US", {
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  }).format(date);
+}
+
+export function capitalize(value: string) {
+  return value.charAt(0).toUpperCase() + value.slice(1);
+}`,
+};
 
 function isViewableFile(path: string) {
   const filename = path.split("/").pop()?.toLowerCase() ?? "";
@@ -131,72 +236,77 @@ function formatSize(bytes: number) {
 }
 
 export default function FileExplorer({
-  owner,
-  repo,
-  files,
-  repositoryTree,
+  owner = "",
+  repo = "",
+  files = [],
+  repositoryTree = [],
+  demo = false,
 }: FileExplorerProps) {
   const [search, setSearch] = useState("");
   const [expanded, setExpanded] = useState<string[]>([]);
   const [tabs, setTabs] = useState<OpenTab[]>([]);
-  const [activePath, setActivePath] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [copied, setCopied] = useState(false);
+  const treeEntries = demo ? DEMO_TREE : repositoryTree;
+  const projectName = demo ? "repolens-starter" : repo;
+  const [activePath, setActivePath] = useState("");
 
-  const fileTree = useMemo(() => {
-    const root: TreeNode = {
-      name: repo,
-      path: "",
-      type: "folder",
-      children: [],
-    };
 
-    for (const file of repositoryTree) {
-      const parts = file.path.split("/");
-      let current = root;
+const fileTree = useMemo(() => {
+  const root: TreeNode = {
+    name: projectName,
+    path: "",
+    type: "folder",
+    children: [],
+  };
 
-      parts.forEach((part, index) => {
-        const isFile = index === parts.length - 1;
-        const path = parts.slice(0, index + 1).join("/");
+  for (const file of treeEntries) {
+    const parts = file.path.split("/");
+    let current = root;
 
-        let existing = current.children?.find(
-          (node) => node.name === part
-        );
+    parts.forEach((part, index) => {
+      const isFile = index === parts.length - 1;
+      const path = parts.slice(0, index + 1).join("/");
 
-        if (!existing) {
-          existing = {
-            name: part,
-            path,
-            type: isFile ? "file" : "folder",
-            ...(isFile
-              ? { sha: file.sha, size: file.size }
-              : { children: [] }),
-          };
+      let existing = current.children?.find(
+        (node) => node.name === part
+      );
 
-          current.children?.push(existing);
-        }
+      if (!existing) {
+        existing = {
+          name: part,
+          path,
+          type: isFile ? "file" : "folder",
+          ...(isFile
+            ? { sha: file.sha, size: file.size }
+            : { children: [] }),
+        };
 
-        if (!isFile) current = existing;
-      });
-    }
+        current.children?.push(existing);
+      }
 
-    const sortTree = (nodes: TreeNode[]) => {
-      nodes.sort((a, b) => {
-        if (a.type !== b.type) {
-          return a.type === "folder" ? -1 : 1;
-        }
+      if (!isFile) current = existing;
+    });
+  }
 
-        return a.name.localeCompare(b.name);
-      });
+  const sortTree = (nodes: TreeNode[]) => {
+    nodes.sort((a, b) => {
+      if (a.type !== b.type) {
+        return a.type === "folder" ? -1 : 1;
+      }
 
-      nodes.forEach((node) => {
-        if (node.children) sortTree(node.children);
-      });
-    };
+      return a.name.localeCompare(b.name);
+    });
 
-    sortTree(root.children ?? []);
-    return root;
-  }, [repositoryTree, repo]);
+    nodes.forEach((node) => {
+      if (node.children) sortTree(node.children);
+    });
+  };
+
+  sortTree(root.children ?? []);
+
+  return root;
+}, [treeEntries, projectName]);
 
   const visibleTree = useMemo(() => {
     if (!search.trim()) return fileTree.children ?? [];
@@ -251,7 +361,22 @@ export default function FileExplorer({
 
     setTabs((current) => [...current, newTab]);
     setActivePath(file.path);
+        if (demo) {
+      setTabs((current) =>
+        current.map((tab) =>
+          tab.path === file.path
+            ? {
+                ...tab,
+                content: DEMO_CONTENT[file.path] ?? "// Example file",
+                loading: false,
+                error: "",
+              }
+            : tab
+        )
+      );
 
+      return;
+    }
     try {
       const params = new URLSearchParams({
         owner,
@@ -417,12 +542,12 @@ export default function FileExplorer({
     });
   }
 
-  const totalFiles = repositoryTree.length;
-  const analyzedCount = files.length;
+const totalFiles = treeEntries.length;
+const analyzedCount = files.length;
 const folderCount = useMemo(() => {
   const folders = new Set<string>();
 
-  repositoryTree.forEach((file) => {
+  treeEntries.forEach((file) => {
     const parts = file.path.split("/");
 
     for (let i = 1; i < parts.length; i++) {
@@ -447,7 +572,7 @@ const folderCount = useMemo(() => {
               Repository Explorer
             </h3>
             <p className="mt-0.5 truncate text-[11px] text-[#8994a7]">
-              {owner}/{repo}
+              {demo ? "Guest Preview · Example Project" : `${owner}/${repo}`}
             </p>
           </div>
         </div>
@@ -520,7 +645,7 @@ const folderCount = useMemo(() => {
             <div className="flex-1 overflow-y-auto px-2 py-3">
               <div className="mb-2 flex items-center justify-between px-2">
                 <span className="text-[10px] font-semibold uppercase tracking-wider text-[#687589]">
-                  {repo}
+                  {projectName}
                 </span>
 
                 <span className="text-[10px] tabular-nums text-[#526078]">
@@ -540,7 +665,7 @@ const folderCount = useMemo(() => {
             <div className="border-t border-[#283241] px-3 py-3">
               <div className="flex items-center gap-2 text-[10px] text-[#687589]">
                 <span className="size-1.5 rounded-full bg-[#48b99a]" />
-                Repository loaded
+                {demo ? "Demo preview" : "Repository loaded"}
               </div>
             </div>
           </aside>

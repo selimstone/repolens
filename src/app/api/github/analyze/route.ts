@@ -1,8 +1,18 @@
+
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { analyzeRepository } from "@/lib/analyzer";
 
-const EXTENSIONS = [".js", ".jsx", ".ts", ".tsx"];
+const EXTENSIONS = [
+  ".js",
+  ".jsx",
+  ".ts",
+  ".tsx",
+  ".py",
+  ".java",
+  ".go",
+];
+
 const MAX_FILES = 200;
 const MAX_FILE_SIZE = 500 * 1024;
 const MAX_TOTAL_SIZE = 5 * 1024 * 1024;
@@ -30,7 +40,10 @@ export async function POST(request: Request) {
 
     if (!githubToken) {
       return NextResponse.json(
-        { error: "GitHub access token not found. Please reconnect GitHub." },
+        {
+          error:
+            "GitHub access token not found. Please reconnect GitHub.",
+        },
         { status: 401 }
       );
     }
@@ -53,7 +66,9 @@ export async function POST(request: Request) {
       );
     }
 
-    const base = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
+    const base = `https://api.github.com/repos/${encodeURIComponent(
+      owner
+    )}/${encodeURIComponent(repo)}`;
 
     const headers = {
       Accept: "application/vnd.github+json",
@@ -81,7 +96,8 @@ export async function POST(request: Request) {
         {
           error: "Could not fetch repository tree.",
           githubStatus: treeResponse.status,
-          githubMessage: errorData.message || "Unknown GitHub API error.",
+          githubMessage:
+            errorData.message || "Unknown GitHub API error.",
         },
         { status: treeResponse.status }
       );
@@ -119,11 +135,12 @@ export async function POST(request: Request) {
         })
       );
 
-    // Kod analizi yalnızca desteklenen kaynak dosyalarını kullanır.
+    // Kod analizi için desteklenen bütün dilleri dahil et.
     const entries = treeEntries
       .filter(
         (item: { type: string; path: string; size?: number }) =>
           item.type === "blob" &&
+          typeof item.path === "string" &&
           EXTENSIONS.some((ext) =>
             item.path.toLowerCase().endsWith(ext)
           ) &&
@@ -136,7 +153,12 @@ export async function POST(request: Request) {
           if (lowerPath.endsWith(".tsx")) return 0;
           if (lowerPath.endsWith(".jsx")) return 1;
           if (lowerPath.endsWith(".ts")) return 2;
-          return 3;
+          if (lowerPath.endsWith(".js")) return 3;
+          if (lowerPath.endsWith(".py")) return 4;
+          if (lowerPath.endsWith(".java")) return 5;
+          if (lowerPath.endsWith(".go")) return 6;
+
+          return 7;
         };
 
         return priority(a.path) - priority(b.path);
@@ -217,7 +239,11 @@ export async function POST(request: Request) {
       (file) => file.path !== "tsconfig.json"
     );
 
-    const analysis = analyzeRepository(files, tsconfigContent);
+    // analyzeRepository artık async çalışıyor.
+    const analysis = await analyzeRepository(
+      files,
+      tsconfigContent
+    );
 
     const shaByPath = new Map(
       downloadedFiles.map((file) => [file.path, file.sha])

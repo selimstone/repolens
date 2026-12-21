@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createClient } from "@/lib/supabase/client";
 import GitHubConnectButton from "@/components/GitHubConnectButton";
 import ArchitectureExplorer from "@/components/ArchitectureExplorer";
 import ImpactAnalysis from "@/components/ImpactAnalysis";
@@ -15,6 +16,7 @@ import {
   CircleAlert,
   Code2,
   FileCode2,
+  Download,
   FolderGit2,
   GitBranch,
   GitFork,
@@ -55,6 +57,14 @@ type Repository = {
   forks: number;
   updatedAt: string;
   defaultBranch: string;
+};
+
+type ActivityEntry = {
+  id: string;
+  repository: string;
+  analyzedAt: string;
+  totalFiles: number;
+  totalComponents: number;
 };
 
 type AnalysisResult = {
@@ -151,14 +161,69 @@ type AnalysisResult = {
 };
 
 export default function Home() {
+const [settingsTab, setSettingsTab] = useState<
+  "account" | "application"
+>("account");
+const [developerProfile, setDeveloperProfile] = useState<{
+  name: string;
+  email: string;
+  avatar: string;
+}>({
+  name: "Developer",
+  email: "",
+  avatar: "",
+});
+
+useEffect(() => {
+  const supabase = createClient();
+
+  const loadProfile = async () => {
+    const { data: { user } } = await supabase.auth.getUser();
+
+    if (!user) return;
+
+    const metadata = user.user_metadata ?? {};
+
+    setDeveloperProfile({
+      name:
+        metadata.user_name ||
+        metadata.preferred_username ||
+        metadata.name ||
+        "Developer",
+      email: user.email || "",
+      avatar: metadata.avatar_url || "",
+    });
+  };
+
+  void loadProfile();
+}, []);
   const [repositories, setRepositories] = useState<Repository[]>([]);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  useEffect(() => {
+  if (!settingsOpen) return;
+
+  const handleEscape = (event: KeyboardEvent) => {
+    if (event.key === "Escape") {
+      setSettingsOpen(false);
+    }
+  };
+
+  window.addEventListener("keydown", handleEscape);
+
+  return () => {
+    window.removeEventListener("keydown", handleEscape);
+  };
+}, [settingsOpen]);
+  const [developerOpen, setDeveloperOpen] = useState(false);
   const [loadingRepos, setLoadingRepos] = useState(true);
+  const [recentActivity, setRecentActivity] = useState<ActivityEntry[]>([]);
   const [repoError, setRepoError] = useState("");
   const [analysisResult, setAnalysisResult] =
     useState<AnalysisResult | null>(null);
   const [analyzingRepo, setAnalyzingRepo] = useState("");
   const [analysisError, setAnalysisError] = useState("");
-
+const [searchOpen, setSearchOpen] = useState(false);
+const [searchQuery, setSearchQuery] = useState("");
   useEffect(() => {
     async function loadRepositories() {
       try {
@@ -186,7 +251,24 @@ export default function Home() {
 
     loadRepositories();
   }, []);
+  useEffect(() => {
+  function handleKeyDown(event: KeyboardEvent) {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+      event.preventDefault();
+      setSearchOpen((current) => !current);
+    }
 
+    if (event.key === "Escape") {
+      setSearchOpen(false);
+    }
+  }
+
+  window.addEventListener("keydown", handleKeyDown);
+
+  return () => {
+    window.removeEventListener("keydown", handleKeyDown);
+  };
+}, []);
   async function runAnalysis(repo: Repository) {
     setAnalyzingRepo(repo.fullName);
     setAnalysisError("");
@@ -218,6 +300,16 @@ if (!data.repository || !data.dependencyGraph || !data.summary) {
 }
 
 setAnalysisResult(data);
+setRecentActivity((current) => [
+  {
+    id: `${data.repository}-${data.analyzedAt}`,
+    repository: data.repository,
+    analyzedAt: data.analyzedAt,
+    totalFiles: data.summary.totalFiles,
+    totalComponents: data.summary.totalComponents,
+  },
+  ...current,
+].slice(0, 5));
     } catch (error) {
       setAnalysisError(
         error instanceof Error
@@ -229,7 +321,87 @@ setAnalysisResult(data);
     }
   }
 
+function exportAnalysisReport() {
+  if (!analysisResult) return;
 
+  const report = {
+    application: "RepoLens",
+    reportGeneratedAt: new Date().toISOString(),
+
+    repository: {
+      name: analysisResult.repository,
+      branch: analysisResult.branch,
+      commitSha: analysisResult.commitSha,
+      analyzedAt: analysisResult.analyzedAt,
+    },
+
+    summary: analysisResult.summary,
+
+    codeHealth: {
+      largeFiles: analysisResult.codeHealth.largeFiles.map((file) => file.path),
+      highComplexityFiles: analysisResult.codeHealth.highComplexityFiles.map(
+        (file) => file.path
+      ),
+      unusedFiles: analysisResult.codeHealth.unusedFiles,
+      syntaxErrors: analysisResult.codeHealth.syntaxErrors,
+    },
+
+    dependencies: {
+      external: analysisResult.externalDependencies,
+      unresolved: analysisResult.unresolvedImports,
+      circular: analysisResult.circularDependencies,
+    },
+
+    components: analysisResult.components,
+    files: analysisResult.files,
+  };
+
+  const blob = new Blob(
+    [JSON.stringify(report, null, 2)],
+    { type: "application/json" }
+  );
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+
+  link.href = url;
+  link.download = `repolens-${analysisResult.repository.replace("/", "-")}-report.json`;
+
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+
+  URL.revokeObjectURL(url);
+}
+
+const searchResults = [
+  ...repositories.map((repo) => ({
+    label: repo.name,
+    description: `Repository · ${repo.fullName}`,
+    target: "repositories",
+  })),
+
+  ...(analysisResult?.files ?? []).map((file) => ({
+    label: file.path,
+    description: `File · ${file.lines} lines`,
+    target: "analyzed-files",
+  })),
+
+  ...(analysisResult?.components ?? []).map((component) => ({
+    label: component.name,
+    description: `Component · ${component.file}`,
+    target: "analyzed-files",
+  })),
+].filter((item) => {
+  const query = searchQuery.trim().toLowerCase();
+
+  if (!query) return true;
+
+  return (
+    item.label.toLowerCase().includes(query) ||
+    item.description.toLowerCase().includes(query)
+  );
+}).slice(0, 10);
 const totalFindings = analysisResult
   ? analysisResult.codeHealth.largeFiles.length +
     analysisResult.codeHealth.highComplexityFiles.length +
@@ -241,7 +413,8 @@ const totalFindings = analysisResult
     analysisResult.unresolvedImports.length +
     analysisResult.circularDependencies.length
   : 0;
-  const dashboardStats: {
+
+const dashboardStats: {
   label: string;
   value: string | number;
   description: string;
@@ -249,39 +422,47 @@ const totalFindings = analysisResult
   color: string;
   background: string;
 }[] = [
-    {
-      label: "Total Files",
-      value: analysisResult?.summary.totalFiles ?? "—",
-      description: "Files analyzed",
-      icon: FileCode2,
-      color: "text-[#8ba5ff]",
-      background: "bg-[#7595f5]/10",
-    },
-    {
-      label: "Dependencies",
-      value: analysisResult?.summary.totalDependencies ?? "—",
-      description: "Internal dependencies",
-      icon: GitFork,
-      color: "text-[#55c2d8]",
-      background: "bg-[#55c2d8]/10",
-    },
-    {
-      label: "Components",
-      value: analysisResult?.summary.totalComponents ?? "—",
-      description: "Detected components",
-      icon: Boxes,
-      color: "text-[#b69cff]",
-      background: "bg-[#b69cff]/10",
-    },
-    {
-      label: "Findings",
-      value: analysisResult ? totalFindings : "—",
-      description: "Code health findings",
-      icon: CircleAlert,
-      color: "text-[#e7a64b]",
-      background: "bg-[#e7a64b]/10",
-    },
-  ];
+  {
+    label: "Total Files",
+    value: analysisResult?.summary.totalFiles ?? "—",
+    description: analysisResult
+      ? `${analysisResult.summary.totalLines.toLocaleString()} lines analyzed`
+      : "Awaiting analysis",
+    icon: FileCode2,
+    color: "text-[#8ba5ff]",
+    background: "bg-[#7595f5]/10",
+  },
+  {
+    label: "Dependencies",
+    value: analysisResult?.summary.totalDependencies ?? "—",
+    description: analysisResult
+      ? `${analysisResult.dependencyGraph.edges.length} internal · ${analysisResult.externalDependencies.length} external`
+      : "Awaiting analysis",
+    icon: GitFork,
+    color: "text-[#55c2d8]",
+    background: "bg-[#55c2d8]/10",
+  },
+  {
+    label: "Components",
+    value: analysisResult?.summary.totalComponents ?? "—",
+    description: analysisResult
+      ? `${analysisResult.components.length} components detected`
+      : "Awaiting analysis",
+    icon: Boxes,
+    color: "text-[#b69cff]",
+    background: "bg-[#b69cff]/10",
+  },
+  {
+    label: "Findings",
+    value: analysisResult ? totalFindings : "—",
+    description: analysisResult
+      ? `${analysisResult.summary.filesWithErrors} files with syntax errors`
+      : "Awaiting analysis",
+    icon: CircleAlert,
+    color: "text-[#e7a64b]",
+    background: "bg-[#e7a64b]/10",
+  },
+];
 
   return (
     <div className="min-h-screen bg-[#10141c] text-[#edf1f7]">
@@ -297,7 +478,15 @@ const totalFindings = analysisResult
         </div>
 
         <div className="border-b border-[#283241] p-4">
-          <button className="flex w-full items-center gap-3 rounded-xl border border-[#344052] bg-[#1b2330] p-3 text-left transition hover:bg-[#222c3b]">
+<button
+  onClick={() =>
+    document.getElementById("repositories")?.scrollIntoView({
+      behavior: "smooth",
+      block: "start",
+    })
+  }
+  className="flex w-full items-center gap-3 rounded-xl border border-[#344052] bg-[#1b2330] p-3 text-left transition hover:border-[#7595f5] hover:bg-[#222c3b]"
+>
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#7595f5]/15 text-[#8ba5ff]">
               <FolderGit2 size={19} />
             </div>
@@ -343,49 +532,251 @@ const totalFindings = analysisResult
     </div>
   ))}
 </nav>
+<div className="border-t border-[#283241] p-4">
+  <button
+    onClick={() => {
+      setSettingsTab("account");
+      setSettingsOpen(true);
+    }}
+    className="mb-3 flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-[#8994a7] transition hover:bg-[#202938] hover:text-white"
+  >
+    <Settings2 size={18} />
+    Settings
+    <ArrowUpRight size={14} className="ml-auto opacity-50" />
+  </button>
 
-        <div className="border-t border-[#283241] p-4">
-          <a
-            href="#dashboard"
-            className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-[#8994a7] transition hover:bg-[#202938] hover:text-white"
-          >
-            <Settings2 size={18} />
-            Settings
-          </a>
+</div>
+</aside>
+<main className="min-w-0 lg:ml-64">
+<header className="flex h-[76px] w-full items-center justify-end border-b border-[#283241] px-5 sm:px-8">
 
-          <div className="mt-4 flex items-center gap-3 rounded-xl bg-[#1b2330] p-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#354a78] text-sm font-bold text-white">
-              S
-            </div>
-            <div>
-              <p className="text-sm font-semibold">Developer</p>
-              <p className="text-xs text-[#8994a7]">Personal workspace</p>
-            </div>
-          </div>
+{settingsOpen && (
+  <div
+    className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+    onClick={() => setSettingsOpen(false)}
+  >
+    <div
+      className="flex max-h-[85vh] w-full max-w-4xl overflow-hidden rounded-2xl border border-[#283241] bg-[#171d28] shadow-2xl"
+      onClick={(event) => event.stopPropagation()}
+    >
+      {/* Sidebar */}
+      <div className="hidden w-60 shrink-0 border-r border-[#283241] bg-[#131923] p-5 sm:block">
+        <div className="mb-8">
+          <h2 className="text-lg font-semibold text-white">Settings</h2>
+          <p className="mt-1 text-xs text-[#8994a7]">
+            Manage your environment
+          </p>
         </div>
-      </aside>
 
-      <main id="dashboard" className="min-h-screen lg:ml-64">
-        <header className="sticky top-0 z-10 flex h-[76px] items-center justify-between border-b border-[#283241] bg-[#10141c]/90 px-5 backdrop-blur-xl sm:px-8">
-          <div className="flex items-center gap-3">
-            <div className="hidden items-center gap-2 text-sm text-[#8994a7] sm:flex">
-              <span>Workspace</span>
-              <span>/</span>
-            </div>
-            <span className="text-sm font-semibold">Dashboard</span>
+        <p className="mb-3 px-3 text-[10px] font-semibold uppercase tracking-[0.15em] text-[#687589]">
+          Preferences
+        </p>
+
+        {[
+          { id: "account", label: "Account", icon: ShieldCheck },
+          { id: "application", label: "Application", icon: Settings2 },
+        ].map((item) => {
+          const Icon = item.icon;
+          const active = settingsTab === item.id;
+
+          return (
+            <button
+              key={item.id}
+              onClick={() =>
+                setSettingsTab(item.id as "account" | "application")
+              }
+              className={`mb-1 flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition ${
+                active
+                  ? "bg-[#25334d] text-[#91aaff]"
+                  : "text-[#8994a7] hover:bg-[#202938] hover:text-white"
+              }`}
+            >
+              <Icon size={17} />
+              {item.label}
+            </button>
+          );
+        })}
+
+        <div className="mt-8 border-t border-[#283241] pt-5">
+          <p className="text-xs text-[#687589]">RepoLens</p>
+          <p className="mt-1 text-xs text-[#8994a7]">
+            Code Intelligence Platform
+          </p>
+        </div>
+      </div>
+
+      {/* Content */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-[#283241] px-6 py-5">
+          <div>
+            <h3 className="text-base font-semibold text-white">
+              {settingsTab === "account" ? "Account" : "Application"}
+            </h3>
+            <p className="mt-1 text-xs text-[#8994a7]">
+              {settingsTab === "account"
+                ? "Manage your connected account."
+                : "RepoLens application information."}
+            </p>
           </div>
 
-          <div className="flex items-center gap-3">
-            <button className="hidden h-9 items-center gap-2 rounded-lg border border-[#283241] px-3 text-xs text-[#8994a7] transition hover:bg-[#1b2330] sm:flex">
-              <Search size={14} />
-              Search
-              <span className="rounded border border-[#344052] px-1.5 py-0.5 text-[10px]">
-                ⌘ K
-              </span>
-            </button>
+          <button
+            onClick={() => setSettingsOpen(false)}
+            className="rounded-lg border border-[#344052] px-3 py-2 text-xs text-[#8994a7] transition hover:bg-[#202938] hover:text-white"
+          >
+            Close
+          </button>
+        </div>
+
+        {/* Settings Content */}
+        <div className="flex-1 overflow-y-auto p-6">
+          {/* Mobile Navigation */}
+          <div className="mb-5 grid grid-cols-2 gap-2 sm:hidden">
+            {[
+              { id: "account", label: "Account" },
+              { id: "application", label: "Application" },
+            ].map((item) => (
+              <button
+                key={item.id}
+                onClick={() =>
+                  setSettingsTab(item.id as "account" | "application")
+                }
+                className={`rounded-lg px-2 py-2 text-xs transition ${
+                  settingsTab === item.id
+                    ? "bg-[#25334d] text-[#91aaff]"
+                    : "border border-[#283241] text-[#8994a7] hover:bg-[#202938]"
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Account */}
+          {settingsTab === "account" && (
+            <div className="space-y-4">
+              <div className="rounded-xl border border-[#283241] bg-[#10141c] p-5">
+                <div className="mb-5">
+                  <h4 className="text-sm font-semibold text-white">
+                    Connected Account
+                  </h4>
+                  <p className="mt-1 text-xs text-[#8994a7]">
+                    Your currently authenticated account.
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-4">
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#344052] bg-[#25334d]">
+                    {developerProfile.avatar ? (
+                      <img
+                        src={developerProfile.avatar}
+                        alt="Profile"
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <span className="text-xl font-semibold text-[#a9bcff]">
+                        {developerProfile.name.charAt(0).toUpperCase()}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-white">
+                      {developerProfile.name}
+                    </p>
+                    <p className="mt-1 truncate text-xs text-[#8994a7]">
+                      {developerProfile.email || "Email unavailable"}
+                    </p>
+                    <div className="mt-2 flex items-center gap-1.5">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#48b99a]" />
+                      <span className="text-[11px] text-[#48b99a]">
+                        Connected
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-[#283241] bg-[#10141c] p-5">
+                <div className="ml-auto flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#25334d]">
+                    <GitBranch size={19} className="text-[#8ba5ff]" />
+                  </div>
+
+                  <div>
+                    <p className="text-sm font-medium text-white">
+                      GitHub Integration
+                    </p>
+                    <p className="mt-1 text-xs text-[#8994a7]">
+                      Manage your GitHub connection from the dashboard.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Application */}
+          {settingsTab === "application" && (
+            <div className="space-y-4">
+              <div className="rounded-xl border border-[#283241] bg-[#10141c] p-5">
+                <div className="flex items-center gap-3">
+                  <Boxes size={21} className="text-[#8ba5ff]" />
+                  <div>
+                    <h4 className="text-sm font-semibold text-white">
+                      RepoLens
+                    </h4>
+                    <p className="mt-1 text-xs text-[#8994a7]">
+                      Code Intelligence Platform
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-[#283241] bg-[#10141c] p-5">
+                <h4 className="text-sm font-semibold text-white">
+                  Analysis Engine
+                </h4>
+                <p className="mt-2 text-xs leading-6 text-[#8994a7]">
+                  Static repository analysis for JavaScript, JSX, TypeScript
+                  and TSX projects.
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-[#283241] bg-[#10141c] p-5">
+                <h4 className="text-sm font-semibold text-white">
+                  Reports
+                </h4>
+                <p className="mt-2 text-xs leading-6 text-[#8994a7]">
+                  Export repository analysis results in JSON format.
+                </p>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  </div>
+)}
+
+<div className="flex items-center gap-3">
+<button
+  onClick={() => {
+    setSearchQuery("");
+    setSearchOpen(true);
+  }}
+  className="hidden h-9 items-center gap-2 rounded-lg border border-[#283241] px-3 text-xs text-[#8994a7] transition hover:border-[#7595f5] hover:bg-[#1b2330] hover:text-white sm:flex"
+>
+  <Search size={14} />
+  Search
+  <span className="rounded border border-[#344052] px-1.5 py-0.5 text-[10px]">
+    Ctrl K
+  </span>
+</button>
             <GitHubConnectButton />
           </div>
-        </header>
+  </header>
+
 
         <div className="mx-auto max-w-[1500px] space-y-8 p-5 sm:p-8">
           {/* Workspace introduction */}
@@ -576,9 +967,27 @@ const totalFindings = analysisResult
                     </span>
                   </div>
 
-                  <h3 className="mt-2 text-xl font-bold">
-                    {analysisResult.repository}
-                  </h3>
+
+<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+  <div>
+    <h3 className="mt-2 text-xl font-bold">
+      {analysisResult.repository}
+    </h3>
+
+    <p className="mt-1 text-xs text-[#8994a7]">
+      Branch: {analysisResult.branch}
+    </p>
+  </div>
+
+  <button
+    onClick={exportAnalysisReport}
+    className="flex items-center justify-center gap-2 rounded-lg border border-[#465b91] bg-[#7595f5]/10 px-4 py-2.5 text-xs font-semibold text-[#a7bbff] transition hover:bg-[#7595f5]/20"
+  >
+    <Download size={15} />
+    Export Report
+  </button>
+</div>
+
 
                   <p className="mt-1 text-xs text-[#8994a7]">
                     Branch: {analysisResult.branch}
@@ -683,57 +1092,82 @@ const totalFindings = analysisResult
             </section>
           )}
 
-          {/* Architecture Explorer */}
-          {analysisResult && (
-            <section
-              id="architecture"
-              className="space-y-5 rounded-xl border border-[#283241] bg-[#171d28] p-6"
-            >
-              <div>
-                <div className="flex items-center gap-2">
-                  <Network size={19} className="text-[#8ba5ff]" />
-                  <h3 className="text-lg font-semibold">
-                    Architecture Explorer
-                  </h3>
-                </div>
-
-                <p className="mt-2 text-xs text-[#8994a7]">
-                  Explore file dependencies and understand how your repository is connected.
-                </p>
-              </div>
-
-              <ArchitectureExplorer
-                nodes={analysisResult.dependencyGraph.nodes}
-                edges={analysisResult.dependencyGraph.edges}
-                files={analysisResult.files}
-              />
-            </section>
-          )}
-          {/* File Explorer */}
-{analysisResult && (
-  <section
-    id="files"
-    className="space-y-5 rounded-xl border border-[#283241] bg-[#171d28] p-6"
-  >
-    <div>
-      <div className="flex items-center gap-2">
-        <FileCode2 size={19} className="text-[#8ba5ff]" />
-        <h3 className="text-lg font-semibold">File Explorer</h3>
-      </div>
-
-      <p className="mt-2 text-xs text-[#8994a7]">
-        Browse your repository and inspect source code.
-      </p>
+{/* Architecture Explorer */}
+<section
+  id="architecture"
+  className="scroll-mt-24 space-y-5 rounded-xl border border-[#283241] bg-[#171d28] p-6"
+>
+  <div>
+    <div className="flex items-center gap-2">
+      <Network size={19} className="text-[#8ba5ff]" />
+      <h3 className="text-lg font-semibold">
+        Architecture Explorer
+      </h3>
     </div>
 
-<FileExplorer
-  owner={analysisResult.repository.split("/")[0]}
-  repo={analysisResult.repository.split("/")[1]}
-  files={analysisResult.files}
-  repositoryTree={analysisResult.repositoryTree}
-/>
-  </section>
+    <p className="mt-2 text-xs text-[#8994a7]">
+      Explore file dependencies and understand how your repository is connected.
+    </p>
+  </div>
+
+  {analysisResult ? (
+    <ArchitectureExplorer
+      nodes={analysisResult.dependencyGraph.nodes}
+      edges={analysisResult.dependencyGraph.edges}
+      files={analysisResult.files}
+    />
+  ) : (
+    <div className="rounded-lg border border-dashed border-[#344052] p-10 text-center">
+      <Network size={28} className="mx-auto text-[#687589]" />
+
+      <p className="mt-3 text-sm font-medium text-white">
+        Architecture not available yet
+      </p>
+
+      <p className="mx-auto mt-2 max-w-md text-xs leading-5 text-[#8994a7]">
+        Analyze a GitHub repository to visualize its file structure,
+        dependencies and connections.
+      </p>
+    </div>
+  )}
+</section>
+
+
+{/* File Explorer */}
+<section
+  id="files"
+  className="scroll-mt-24 space-y-5 rounded-xl border border-[#283241] bg-[#171d28] p-6"
+>
+  <div>
+    <div className="flex items-center gap-2">
+      <FileCode2 size={19} className="text-[#8ba5ff]" />
+      <h3 className="text-lg font-semibold">File Explorer</h3>
+    </div>
+
+    <p className="mt-2 text-xs text-[#8994a7]">
+      Browse your repository and inspect source code.
+    </p>
+  </div>
+
+  {analysisResult ? (
+
+  <FileExplorer
+    owner={analysisResult.repository.split("/")[0]}
+    repo={analysisResult.repository.split("/")[1]}
+    files={analysisResult.files}
+    repositoryTree={analysisResult.repositoryTree}
+  />
+) : (
+  <FileExplorer
+    owner="demo"
+    repo="repolens-starter"
+    files={[]}
+    repositoryTree={[]}
+    demo
+  />
 )}
+</section>
+
           {/* Code Health */}
          <section id="code-health" className="scroll-mt-24 space-y-5">
   {analysisResult ? (
@@ -791,31 +1225,71 @@ will appear here after repository analysis.
   )}
 </section>
 
-          {/* Recent Activity */}
-          <section className="rounded-xl border border-[#283241] bg-[#171d28] p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="font-semibold">Recent Activity</h3>
-                <p className="mt-1 text-xs text-[#8994a7]">
-                  Latest workspace events
-                </p>
-              </div>
 
-              <Activity size={19} className="text-[#8994a7]" />
+{/* Recent Activity */}
+<section className="rounded-xl border border-[#283241] bg-[#171d28] p-6">
+  <div className="flex items-center justify-between">
+    <div>
+      <h3 className="font-semibold">Recent Activity</h3>
+      <p className="mt-1 text-xs text-[#8994a7]">
+        Latest workspace events
+      </p>
+    </div>
+
+    <Activity size={19} className="text-[#8994a7]" />
+  </div>
+
+  {recentActivity.length > 0 ? (
+    <div className="mt-6 divide-y divide-[#283241]">
+      {recentActivity.map((item) => (
+        <div
+          key={item.id}
+          className="flex flex-col justify-between gap-3 py-4 sm:flex-row sm:items-center"
+        >
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#48b99a]/10 text-[#48b99a]">
+              <Code2 size={18} />
             </div>
 
-            <div className="mt-6 flex flex-col items-center justify-center py-10 text-center">
-              <div className="mb-3 rounded-xl bg-[#202938] p-3 text-[#8994a7]">
-                <Code2 size={22} />
-              </div>
-
-              <p className="text-sm font-medium">No activity yet</p>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-white">
+                {item.repository}
+              </p>
 
               <p className="mt-1 text-xs text-[#8994a7]">
-                Your repository analysis history will appear here.
+                Repository analysis completed
               </p>
             </div>
-          </section>
+          </div>
+
+          <div className="flex items-center gap-4 pl-[52px] text-xs text-[#8994a7] sm:pl-0">
+            <span>{item.totalFiles} files</span>
+            <span>{item.totalComponents} components</span>
+            <span className="text-[#687589]">
+              {new Date(item.analyzedAt).toLocaleString("en-US", {
+                dateStyle: "medium",
+                timeStyle: "short",
+              })}
+            </span>
+          </div>
+        </div>
+      ))}
+    </div>
+  ) : (
+    <div className="mt-6 flex flex-col items-center justify-center py-10 text-center">
+      <div className="mb-3 rounded-xl bg-[#202938] p-3 text-[#8994a7]">
+        <Code2 size={22} />
+      </div>
+
+      <p className="text-sm font-medium">No activity yet</p>
+
+      <p className="mt-1 text-xs text-[#8994a7]">
+        Your repository analysis history will appear here.
+      </p>
+    </div>
+  )}
+</section>
+
 
           <footer className="flex flex-col justify-between gap-2 border-t border-[#283241] pt-5 text-xs text-[#687589] sm:flex-row">
             <span>© 2026 RepoLens. Built for developers.</span>
@@ -827,6 +1301,93 @@ will appear here after repository analysis.
           </footer>
         </div>
       </main>
+      {searchOpen && (
+  <div
+    className="fixed inset-0 z-50 flex items-start justify-center bg-black/70 px-4 pt-[15vh] backdrop-blur-sm"
+    onClick={() => setSearchOpen(false)}
+  >
+    <div
+      className="w-full max-w-xl overflow-hidden rounded-2xl border border-[#344052] bg-[#171d28] shadow-2xl"
+      onClick={(event) => event.stopPropagation()}
+    >
+      <div className="flex items-center gap-3 border-b border-[#283241] px-5">
+        <Search size={19} className="shrink-0 text-[#7595f5]" />
+
+        <input
+          autoFocus
+          value={searchQuery}
+          onChange={(event) => setSearchQuery(event.target.value)}
+          placeholder="Search repositories, files, components..."
+          className="h-14 w-full bg-transparent text-sm text-white outline-none placeholder:text-[#687589]"
+        />
+
+        <button
+          onClick={() => setSearchOpen(false)}
+          className="rounded-md border border-[#344052] px-2 py-1 text-[10px] text-[#8994a7] hover:text-white"
+        >
+          ESC
+        </button>
+      </div>
+
+      <div className="max-h-[400px] overflow-y-auto p-2">
+        {searchResults.length > 0 ? (
+          searchResults.map((result, index) => (
+            <button
+              key={`${result.target}-${result.label}-${index}`}
+              onClick={() => {
+                setSearchOpen(false);
+
+                setTimeout(() => {
+                  document
+                    .getElementById(result.target)
+                    ?.scrollIntoView({
+                      behavior: "smooth",
+                      block: "start",
+                    });
+                }, 100);
+              }}
+              className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left transition hover:bg-[#202938]"
+            >
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#7595f5]/10 text-[#8ba5ff]">
+                <Search size={16} />
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium text-white">
+                  {result.label}
+                </p>
+
+                <p className="mt-1 truncate text-xs text-[#8994a7]">
+                  {result.description}
+                </p>
+              </div>
+
+              <ArrowUpRight size={15} className="text-[#687589]" />
+            </button>
+          ))
+        ) : (
+          <div className="px-4 py-12 text-center">
+            <Search size={25} className="mx-auto text-[#687589]" />
+
+            <p className="mt-3 text-sm font-medium text-white">
+              No results found
+            </p>
+
+            <p className="mt-1 text-xs text-[#8994a7]">
+              Try another search term.
+            </p>
+          </div>
+        )}
+      </div>
+
+      <div className="border-t border-[#283241] px-5 py-3">
+        <p className="text-[10px] text-[#687589]">
+          Search across repositories, analyzed files and components
+        </p>
+      </div>
+    </div>
+  </div>
+)}
     </div>
   );
 }

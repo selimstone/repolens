@@ -16,7 +16,8 @@ type ConnectionStatus =
   | "loading"
   | "connected"
   | "disconnected"
-  | "reconnect";
+  | "reconnect"
+  | "error";
 
 export default function GitHubConnectButton() {
   const [status, setStatus] = useState<ConnectionStatus>("loading");
@@ -24,22 +25,51 @@ export default function GitHubConnectButton() {
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
+  async function checkGitHubConnection() {
+    try {
+      const response = await fetch("/api/github/repos", {
+        method: "GET",
+        cache: "no-store",
+      });
+
+      if (response.status === 401) {
+        setStatus("reconnect");
+        setErrorMessage(
+          "Your GitHub session needs to be renewed."
+        );
+        return;
+      }
+
+      if (!response.ok) {
+        setStatus("error");
+        setErrorMessage("Unable to verify GitHub connection.");
+        return;
+      }
+
+      setStatus("connected");
+      setErrorMessage("");
+    } catch {
+      setStatus("error");
+      setErrorMessage("Connection verification failed.");
+    }
+  }
+
   useEffect(() => {
     const supabase = createClient();
     let mounted = true;
 
-    function updateConnection(session: any) {
+    async function updateConnection(session: any) {
       if (!mounted) return;
 
       if (!session) {
         setStatus("disconnected");
         setUsername("");
+        setErrorMessage("");
         return;
       }
 
       const metadata = session.user?.user_metadata ?? {};
-      const provider =
-        session.user?.app_metadata?.provider;
+      const provider = session.user?.app_metadata?.provider;
 
       const isGitHub =
         provider === "github" ||
@@ -62,18 +92,23 @@ export default function GitHubConnectButton() {
 
       setUsername(name);
 
-      setStatus(
-        session.provider_token
-          ? "connected"
-          : "reconnect"
-      );
+      if (!session.provider_token) {
+        setStatus("reconnect");
+        setErrorMessage(
+          "GitHub access token not found. Please reconnect."
+        );
+        return;
+      }
+
+      setStatus("loading");
+      await checkGitHubConnection();
     }
 
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(
       (_event, session) => {
-        updateConnection(session);
+        void updateConnection(session);
       }
     );
 
@@ -81,12 +116,12 @@ export default function GitHubConnectButton() {
       if (!mounted) return;
 
       if (error) {
+        setStatus("error");
         setErrorMessage("Unable to check GitHub connection.");
-        setStatus("disconnected");
         return;
       }
 
-      updateConnection(data.session);
+      void updateConnection(data.session);
     });
 
     return () => {
@@ -209,21 +244,29 @@ export default function GitHubConnectButton() {
   return (
     <div className="flex flex-col items-end gap-1.5">
       <button
-        onClick={connectGitHub}
+        onClick={
+          status === "error"
+            ? checkGitHubConnection
+            : connectGitHub
+        }
         disabled={loading}
         className="flex items-center gap-2 rounded-lg bg-[#7595f5] px-3.5 py-2.5 text-xs font-semibold text-[#10141c] transition hover:bg-[#91aaff] disabled:cursor-not-allowed disabled:opacity-60"
       >
         {loading ? (
           <LoaderCircle size={15} className="animate-spin" />
+        ) : status === "error" ? (
+          <RefreshCw size={15} />
         ) : (
           <GitBranch size={15} />
         )}
 
         {loading
-          ? "Connecting..."
+          ? "Checking..."
           : status === "reconnect"
             ? "Reconnect GitHub"
-            : "Connect GitHub"}
+            : status === "error"
+              ? "Retry connection check"
+              : "Connect GitHub"}
       </button>
 
       {errorMessage && (

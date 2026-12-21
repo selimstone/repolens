@@ -1,5 +1,6 @@
 
 import ts from "typescript";
+import { analyzePolyglotFiles } from "./polyglot-analyzer";
 
 export type SourceFileInput = {
   path: string;
@@ -9,6 +10,32 @@ export type SourceFileInput = {
 type PathMapping = {
   pattern: string;
   targets: string[];
+};
+
+type AnalyzedFile = {
+  path: string;
+  language:
+    | "javascript"
+    | "typescript"
+    | "jsx"
+    | "tsx"
+    | "python"
+    | "java"
+    | "go";
+  lines: number;
+  imports: string[];
+  components: string[];
+  stateHooks: number;
+  jsxElements: number;
+  functions: number;
+  classes: number;
+  complexity: number;
+  parseErrors: {
+    message: string;
+    line: number | null;
+    column: number | null;
+  }[];
+  hasErrors: boolean;
 };
 
 const LARGE_FILE_THRESHOLD = 300;
@@ -220,7 +247,6 @@ function getEntryPoints(filePaths: string[]): string[] {
   return filePaths.filter((filePath) => {
     const path = filePath.toLowerCase();
 
-    // Next.js App Router entry points
     if (
       /(?:^|\/)app\/.*\/?(page|layout|route|loading|error|not-found|template|default|global-error)\.(tsx?|jsx?)$/.test(
         path
@@ -229,22 +255,23 @@ function getEntryPoints(filePaths: string[]): string[] {
       return true;
     }
 
-    // Next.js Pages Router: page files are entry points
     if (
       /(?:^|\/)pages\/.+\.(tsx?|jsx?)$/.test(path) &&
-      !/(?:^|\/)pages\/(?:_app|_document)\.(tsx?|jsx?)$/.test(path)
+      !/(?:^|\/)pages\/(?:_app|_document)\.(tsx?|jsx?)$/.test(
+        path
+      )
     ) {
       return true;
     }
 
-    // Conventional application entry points
     if (
-      /(?:^|\/)(index|main|server|client)\.(tsx?|jsx?)$/.test(path)
+      /(?:^|\/)(index|main|server|client)\.(tsx?|jsx?)$/.test(
+        path
+      )
     ) {
       return true;
     }
 
-    // Framework-level entry points
     if (
       /(?:^|\/)(middleware|instrumentation|proxy)\.(ts|js)$/.test(
         path
@@ -267,7 +294,6 @@ function findUnusedFiles(
 ): string[] {
   const entryPoints = getEntryPoints(filePaths);
 
-  // No reliable entry point means we should not guess.
   if (entryPoints.length === 0) {
     return [];
   }
@@ -302,10 +328,8 @@ function findUnusedFiles(
   return filePaths.filter((filePath) => {
     if (reachable.has(filePath)) return false;
 
-    // Declaration files are not treated as unused.
     if (/\.d\.ts$/i.test(filePath)) return false;
 
-    // Configuration and tooling files are not application modules.
     if (
       /(^|\/)(next|vite|vitest|jest|eslint|postcss|tailwind|prettier|babel|webpack|tsconfig|postcss)\.config\./i.test(
         filePath
@@ -318,7 +342,7 @@ function findUnusedFiles(
   });
 }
 
-export function analyzeRepository(
+export async function analyzeRepository(
   files: SourceFileInput[],
   tsconfigContent: string | null = null
 ) {
@@ -327,150 +351,199 @@ export function analyzeRepository(
     path: normalizePath(file.path),
   }));
 
+  const jsTsFiles = normalizedFiles.filter((file) =>
+    /\.(js|jsx|ts|tsx)$/i.test(file.path)
+  );
+
+  const polyglotFiles = normalizedFiles.filter((file) =>
+    /\.(py|java|go)$/i.test(file.path)
+  );
+
   const filePaths = new Set(
     normalizedFiles.map((file) => file.path)
   );
 
   const { baseUrl, mappings } = getPathMappings(tsconfigContent);
 
-  const analyzedFiles = normalizedFiles.map((file) => {
-    const source = ts.createSourceFile(
-      file.path,
-      file.content,
-      ts.ScriptTarget.Latest,
-      true
-    );
-
-    const imports: string[] = [];
-    const components: string[] = [];
-
-    let stateHooks = 0;
-    let jsxElements = 0;
-    let functions = 0;
-
-    function visit(node: ts.Node) {
-      if (
-        ts.isImportDeclaration(node) ||
-        ts.isExportDeclaration(node)
-      ) {
-        const moduleName = node.moduleSpecifier;
-
-        if (moduleName && ts.isStringLiteral(moduleName)) {
-          imports.push(moduleName.text);
-        }
-      }
-
-      // Dynamic import() and require("...")
-      if (ts.isCallExpression(node)) {
-        const firstArgument = node.arguments[0];
-
-        if (
-          firstArgument &&
-          ts.isStringLiteral(firstArgument)
-        ) {
-          if (
-            node.expression.kind === ts.SyntaxKind.ImportKeyword
-          ) {
-            imports.push(firstArgument.text);
-          }
-
-          if (
-            ts.isIdentifier(node.expression) &&
-            node.expression.text === "require"
-          ) {
-            imports.push(firstArgument.text);
-          }
-        }
-      }
-
-      if (
-        ts.isCallExpression(node) &&
-        ts.isIdentifier(node.expression) &&
-        ["useState", "useReducer"].includes(node.expression.text)
-      ) {
-        stateHooks++;
-      }
-
-      if (
-        ts.isFunctionDeclaration(node) ||
-        ts.isArrowFunction(node) ||
-        ts.isFunctionExpression(node)
-      ) {
-        functions++;
-      }
-
-      if (
-        ts.isJsxElement(node) ||
-        ts.isJsxSelfClosingElement(node)
-      ) {
-        jsxElements++;
-      }
-
-      if (
-        ts.isFunctionDeclaration(node) &&
-        node.name &&
-        /^[A-Z]/.test(node.name.text) &&
-        containsJSX(node)
-      ) {
-        components.push(node.name.text);
-      }
-
-      if (
-        ts.isVariableDeclaration(node) &&
-        ts.isIdentifier(node.name) &&
-        /^[A-Z]/.test(node.name.text) &&
-        node.initializer &&
-        (
-          ts.isArrowFunction(node.initializer) ||
-          ts.isFunctionExpression(node.initializer)
-        ) &&
-        containsJSX(node.initializer)
-      ) {
-        components.push(node.name.text);
-      }
-
-      ts.forEachChild(node, visit);
-    }
-
-    visit(source);
-
-    const parseDiagnostics = (
-      source as ts.SourceFile & {
-        parseDiagnostics: readonly ts.Diagnostic[];
-      }
-    ).parseDiagnostics;
-
-    const parseErrors = parseDiagnostics.map((diagnostic) => {
-      const message = ts.flattenDiagnosticMessageText(
-        diagnostic.messageText,
-        "\n"
+  // JavaScript ve TypeScript analizi
+  const tsAnalyzedFiles: AnalyzedFile[] = jsTsFiles.map(
+    (file) => {
+      const source = ts.createSourceFile(
+        file.path,
+        file.content,
+        ts.ScriptTarget.Latest,
+        true
       );
 
-      const position =
-        diagnostic.start !== undefined
-          ? source.getLineAndCharacterOfPosition(diagnostic.start)
-          : null;
+      const lowerPath = file.path.toLowerCase();
+
+      let language: AnalyzedFile["language"] = "typescript";
+
+      if (lowerPath.endsWith(".tsx")) {
+        language = "tsx";
+      } else if (lowerPath.endsWith(".jsx")) {
+        language = "jsx";
+      } else if (lowerPath.endsWith(".js")) {
+        language = "javascript";
+      }
+
+      const imports: string[] = [];
+      const components: string[] = [];
+
+      let stateHooks = 0;
+      let jsxElements = 0;
+      let functions = 0;
+      let classes = 0;
+
+      function visit(node: ts.Node) {
+        if (
+          ts.isImportDeclaration(node) ||
+          ts.isExportDeclaration(node)
+        ) {
+          const moduleName = node.moduleSpecifier;
+
+          if (
+            moduleName &&
+            ts.isStringLiteral(moduleName)
+          ) {
+            imports.push(moduleName.text);
+          }
+        }
+
+        // Dynamic import() ve require("...")
+        if (ts.isCallExpression(node)) {
+          const firstArgument = node.arguments[0];
+
+          if (
+            firstArgument &&
+            ts.isStringLiteral(firstArgument)
+          ) {
+            if (
+              node.expression.kind ===
+              ts.SyntaxKind.ImportKeyword
+            ) {
+              imports.push(firstArgument.text);
+            }
+
+            if (
+              ts.isIdentifier(node.expression) &&
+              node.expression.text === "require"
+            ) {
+              imports.push(firstArgument.text);
+            }
+          }
+        }
+
+        if (
+          ts.isCallExpression(node) &&
+          ts.isIdentifier(node.expression) &&
+          ["useState", "useReducer"].includes(
+            node.expression.text
+          )
+        ) {
+          stateHooks++;
+        }
+
+        if (
+          ts.isFunctionDeclaration(node) ||
+          ts.isArrowFunction(node) ||
+          ts.isFunctionExpression(node)
+        ) {
+          functions++;
+        }
+
+        if (ts.isClassDeclaration(node)) {
+          classes++;
+        }
+
+        if (
+          ts.isJsxElement(node) ||
+          ts.isJsxSelfClosingElement(node)
+        ) {
+          jsxElements++;
+        }
+
+        if (
+          ts.isFunctionDeclaration(node) &&
+          node.name &&
+          /^[A-Z]/.test(node.name.text) &&
+          containsJSX(node)
+        ) {
+          components.push(node.name.text);
+        }
+
+        if (
+          ts.isVariableDeclaration(node) &&
+          ts.isIdentifier(node.name) &&
+          /^[A-Z]/.test(node.name.text) &&
+          node.initializer &&
+          (
+            ts.isArrowFunction(node.initializer) ||
+            ts.isFunctionExpression(node.initializer)
+          ) &&
+          containsJSX(node.initializer)
+        ) {
+          components.push(node.name.text);
+        }
+
+        ts.forEachChild(node, visit);
+      }
+
+      visit(source);
+
+      const parseDiagnostics = (
+        source as ts.SourceFile & {
+          parseDiagnostics: readonly ts.Diagnostic[];
+        }
+      ).parseDiagnostics;
+
+      const parseErrors = parseDiagnostics.map(
+        (diagnostic) => {
+          const message = ts.flattenDiagnosticMessageText(
+            diagnostic.messageText,
+            "\n"
+          );
+
+          const position =
+            diagnostic.start !== undefined
+              ? source.getLineAndCharacterOfPosition(
+                  diagnostic.start
+                )
+              : null;
+
+          return {
+            message,
+            line: position ? position.line + 1 : null,
+            column: position ? position.character + 1 : null,
+          };
+        }
+      );
 
       return {
-        message,
-        line: position ? position.line + 1 : null,
-        column: position ? position.character + 1 : null,
+        path: file.path,
+        language,
+        lines: file.content.split("\n").length,
+        imports,
+        components,
+        stateHooks,
+        jsxElements,
+        functions,
+        classes,
+        complexity: calculateComplexity(source),
+        parseErrors,
+        hasErrors: parseErrors.length > 0,
       };
-    });
+    }
+  );
 
-    return {
-      path: file.path,
-      lines: file.content.split("\n").length,
-      imports,
-      components,
-      stateHooks,
-      jsxElements,
-      functions,
-      complexity: calculateComplexity(source),
-      parseErrors,
-      hasErrors: parseErrors.length > 0,
-    };
-  });
+  // Python, Java ve Go analizi
+  const polyglotAnalyzedFiles =
+    await analyzePolyglotFiles(polyglotFiles);
+
+  const analyzedFiles: AnalyzedFile[] = [
+    ...tsAnalyzedFiles,
+    ...polyglotAnalyzedFiles,
+  ];
 
   const allImports = analyzedFiles.flatMap((file) =>
     file.imports.map((dependency) => ({
@@ -501,6 +574,17 @@ export function analyzeRepository(
 
   for (const file of analyzedFiles) {
     for (const specifier of file.imports) {
+      // Python, Java ve Go importları için
+      // JavaScript/TypeScript path çözümlemesi uygulama.
+      if (
+        file.language === "python" ||
+        file.language === "java" ||
+        file.language === "go"
+      ) {
+        externalDependencies.add(specifier);
+        continue;
+      }
+
       const isRelative = specifier.startsWith(".");
 
       const matchesAlias = mappings.some(
@@ -616,9 +700,20 @@ export function analyzeRepository(
     )
     .sort((a, b) => b.complexity - a.complexity);
 
+  // Kullanılmayan dosya kontrolünü JS/TS dosyalarıyla sınırla.
   const unusedFiles = findUnusedFiles(
-    analyzedFiles.map((file) => file.path),
-    dependencyEdges
+    tsAnalyzedFiles.map((file) => file.path),
+    dependencyEdges.filter((edge) => {
+      const sourceFile = tsAnalyzedFiles.some(
+        (file) => file.path === edge.source
+      );
+
+      const targetFile = tsAnalyzedFiles.some(
+        (file) => file.path === edge.target
+      );
+
+      return sourceFile && targetFile;
+    })
   );
 
   const syntaxErrors = analyzedFiles
