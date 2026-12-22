@@ -1,69 +1,68 @@
+
 # RepoLens
 
-**Understand your codebase. See the structure behind your code.**
+**Understand your codebase. Visualize its architecture. Improve code quality.**
 
-RepoLens is a GitHub repository analysis platform that helps developers understand code structure, explore dependencies, identify potential code quality issues, and analyze the impact of changes.
+RepoLens is a GitHub repository intelligence platform that analyzes codebases and helps developers understand their project structure, dependencies, architecture, and code quality through interactive visualizations.
+
+<p align="center">
+  <a href="https://repolenstwo.vercel.app">Live Demo</a> ·
+  <a href="https://github.com/selimstone/repolens">GitHub Repository</a>
+</p>
 
 ## Features
 
-### Architecture Explorer
-- Interactive repository dependency graph.
-- Visualize relationships between source files.
-- Explore dependencies and navigate the codebase.
-
-### File Explorer
-- Browse the repository file tree.
-- Search and inspect source files.
-- Preview file contents directly in the interface.
-
-### Code Health
-- Detect circular dependencies.
-- Identify unresolved imports.
-- Find potentially unused files.
-- Highlight large files and high-complexity files.
-- Report syntax errors.
-
-### Impact Analysis
-- Analyze files affected by changes.
-- Explore direct and indirect dependencies.
-- Visualize dependency impact paths.
-- Calculate maximum dependency depth.
-
 ### GitHub Integration
 - Connect your GitHub account.
-- Browse public repositories.
-- Analyze repository source code.
+- Browse public and private repositories.
+- Select repositories for analysis.
+- Save selected repository information.
 
-## Tech Stack
+### File Explorer
+- Browse repository files and directories.
+- Open and inspect source files.
+- Navigate supported programming languages.
 
-- Next.js
-- React
-- TypeScript
-- Tailwind CSS
-- Supabase
-- GitHub API
-- TypeScript Compiler API
-- React Flow
-- Dagre
+### Architecture Explorer
+- Visualize relationships between files.
+- Explore project dependencies through an interactive graph.
+- Identify connected and isolated files.
+
+### Code Health Analysis
+Detect potential code quality issues, including:
+- Circular dependencies
+- Unused files
+- High-complexity files
+- Large files
+- Unresolved imports
+- Syntax errors
+
+### Impact Analysis
+- Explore direct and indirect file dependencies.
+- Understand potential changes across the codebase.
+- Inspect file relationships through an interactive impact map.
 
 ## Supported Languages
 
-RepoLens currently supports static analysis for:
+| Language | Extensions |
+|---|---|
+| JavaScript | `.js`, `.jsx` |
+| TypeScript | `.ts`, `.tsx` |
+| Python | `.py` |
+| Java | `.java` |
+| Go | `.go` |
 
-- JavaScript (`.js`)
-- JavaScript JSX (`.jsx`)
-- TypeScript (`.ts`)
-- TypeScript JSX (`.tsx`)
+## Tech Stack
 
-### Planned Language Support
-
-The following languages are planned for future releases:
-
-- Python (`.py`)
-- Java (`.java`)
-- Go (`.go`)
-
-These languages are not yet supported by the analysis engine.
+- **Framework:** Next.js
+- **Language:** TypeScript
+- **UI:** React
+- **Authentication & Backend:** Supabase
+- **Repository Integration:** GitHub API and OAuth
+- **Code Parsing:** Tree-sitter / web-tree-sitter
+- **Graph Visualization:** React Flow
+- **Graph Layout:** Dagre
+- **Icons:** Lucide React
 
 ## Getting Started
 
@@ -79,7 +78,7 @@ These languages are not yet supported by the analysis engine.
 Clone the repository:
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/repolens.git
+git clone https://github.com/selimstone/repolens.git
 cd repolens
 ```
 
@@ -94,11 +93,13 @@ npm install
 Create a `.env.local` file in the project root:
 
 ```env
-NEXT_PUBLIC_SUPABASE_URL=your_supabase_project_url
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
+NEXT_PUBLIC_SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_ANON_KEY=
 ```
 
-Configure your Supabase project and GitHub OAuth provider before connecting your account.
+Add your Supabase project URL and anon key.
+
+Configure the GitHub OAuth provider in Supabase and set the appropriate OAuth callback URLs for your local and production environments.
 
 ### Run Locally
 
@@ -114,14 +115,16 @@ Open [http://localhost:3000](http://localhost:3000).
 npm run build
 ```
 
-## Analysis Scope
+## Live Application
 
-Repository analysis is static. Repository code is never executed.
+**Live Demo:** https://repolenstwo.vercel.app
+
+**Source Code:** https://github.com/selimstone/repolens
 
 ## Project Status
 
-RepoLens is under active development.
+RepoLens is deployed and available for testing.
 
-## License
+---
 
-No license has been added yet.
+Built with a focus on code intelligence, architecture visualization, and developer experience.
