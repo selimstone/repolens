@@ -199,6 +199,154 @@ function resolveImport(
   return null;
 }
 
+function getDirectory(filePath: string): string {
+  const parts = filePath.split("/");
+  parts.pop();
+  return parts.join("/");
+}
+
+function resolvePythonImport(
+  importer: string,
+  specifier: string,
+  filePaths: Set<string>
+): string[] {
+  let moduleName = specifier.trim();
+  let baseParts = getDirectory(importer).split("/").filter(Boolean);
+
+  if (!moduleName) return [];
+
+  if (moduleName.startsWith(".")) {
+    const dots = moduleName.match(/^\.+/)?.[0].length ?? 0;
+
+    for (let index = 1; index < dots; index++) {
+      baseParts.pop();
+    }
+
+    moduleName = moduleName.slice(dots);
+  } else {
+    baseParts = [];
+  }
+
+  const moduleParts = moduleName.split(".").filter(Boolean);
+  const fullParts = [...baseParts, ...moduleParts];
+
+  if (fullParts.length === 0) return [];
+
+  const candidates: string[] = [];
+
+  for (let index = fullParts.length; index > 0; index--) {
+    const modulePath = fullParts.slice(0, index).join("/");
+
+    candidates.push(
+      `${modulePath}.py`,
+      `${modulePath}/__init__.py`
+    );
+  }
+
+  return [...new Set(candidates)].filter((candidate) =>
+    filePaths.has(candidate)
+  );
+}
+
+function resolveJavaImport(
+  specifier: string,
+  filePaths: Set<string>
+): string[] {
+  const normalized = specifier
+    .replace(/^static\s+/, "")
+    .replace(/\s+/g, "")
+    .replace(/\.\*$/, "");
+
+  if (!normalized) return [];
+
+  const parts = normalized.split(".");
+  const candidates: string[] = [];
+
+  for (let index = parts.length; index > 0; index--) {
+    const candidate = `${parts.slice(0, index).join("/")}.java`;
+
+    if (filePaths.has(candidate)) {
+      candidates.push(candidate);
+    }
+  }
+
+  if (specifier.trim().endsWith(".*")) {
+    const directory = normalized.replace(/\./g, "/");
+
+    for (const filePath of filePaths) {
+      if (
+        filePath.endsWith(".java") &&
+        getDirectory(filePath) === directory
+      ) {
+        candidates.push(filePath);
+      }
+    }
+  }
+
+  return [...new Set(candidates)];
+}
+
+function resolveGoImport(
+  specifier: string,
+  modulePath: string,
+  filePaths: Set<string>
+): string[] {
+  if (!modulePath || !specifier.startsWith(modulePath)) {
+    return [];
+  }
+
+  if (
+    specifier !== modulePath &&
+    !specifier.startsWith(`${modulePath}/`)
+  ) {
+    return [];
+  }
+
+  const relativePath = specifier
+    .slice(modulePath.length)
+    .replace(/^\/+/, "");
+
+  const directory = normalizePath(relativePath);
+
+  return [...filePaths].filter(
+    (filePath) =>
+      filePath.endsWith(".go") &&
+      getDirectory(filePath) === directory
+  );
+}
+
+function getGoModulePath(files: SourceFileInput[]): string {
+  const goMod = files.find(
+    (file) => file.path.toLowerCase() === "go.mod"
+  );
+
+  if (!goMod) return "";
+
+  const match = goMod.content.match(/^\s*module\s+([^\s]+)/m);
+
+  return match?.[1]?.trim() ?? "";
+}
+
+function resolvePolyglotImport(
+  file: AnalyzedFile,
+  specifier: string,
+  filePaths: Set<string>,
+  goModulePath: string
+): string[] {
+  switch (file.language) {
+    case "python":
+      return resolvePythonImport(file.path, specifier, filePaths);
+
+    case "java":
+      return resolveJavaImport(specifier, filePaths);
+
+    case "go":
+      return resolveGoImport(specifier, goModulePath, filePaths);
+
+    default:
+      return [];
+  }
+}
 function calculateComplexity(source: ts.SourceFile): number {
   let complexity = 1;
 
@@ -243,65 +391,139 @@ function calculateComplexity(source: ts.SourceFile): number {
   return complexity;
 }
 
-function getEntryPoints(filePaths: string[]): string[] {
-  return filePaths.filter((filePath) => {
-    const path = filePath.toLowerCase();
 
-    if (
-      /(?:^|\/)app\/.*\/?(page|layout|route|loading|error|not-found|template|default|global-error)\.(tsx?|jsx?)$/.test(
-        path
-      )
-    ) {
-      return true;
-    }
+function getEntryPoints(files: SourceFileInput[]): string[] {
+  return files
+    .filter((file) => {
+      const path = file.path.toLowerCase();
+      const fileName = path.split("/").pop() ?? path;
 
-    if (
-      /(?:^|\/)pages\/.+\.(tsx?|jsx?)$/.test(path) &&
-      !/(?:^|\/)pages\/(?:_app|_document)\.(tsx?|jsx?)$/.test(
-        path
-      )
-    ) {
-      return true;
-    }
+      // JavaScript / TypeScript
+      if (/\.(tsx?|jsx?)$/.test(path)) {
+        if (
+          /(?:^|\/)app\/.*\/?(page|layout|route|loading|error|not-found|template|default|global-error)\.(tsx?|jsx?)$/.test(
+            path
+          )
+        ) {
+          return true;
+        }
 
-    if (
-      /(?:^|\/)(index|main|server|client)\.(tsx?|jsx?)$/.test(
-        path
-      )
-    ) {
-      return true;
-    }
+        if (
+          /(?:^|\/)pages\/.+\.(tsx?|jsx?)$/.test(path) &&
+          !/(?:^|\/)pages\/(?:_app|_document)\.(tsx?|jsx?)$/.test(
+            path
+          )
+        ) {
+          return true;
+        }
 
-    if (
-      /(?:^|\/)(middleware|instrumentation|proxy)\.(ts|js)$/.test(
-        path
-      )
-    ) {
-      return true;
-    }
+        if (
+          /(?:^|\/)(index|main|server|client)\.(tsx?|jsx?)$/.test(
+            path
+          )
+        ) {
+          return true;
+        }
 
-    return false;
-  });
+        return /(?:^|\/)(middleware|instrumentation|proxy)\.(ts|js)$/.test(
+          path
+        );
+      }
+
+      // Python
+      if (path.endsWith(".py")) {
+        const knownEntryFiles = [
+          "main.py",
+          "app.py",
+          "manage.py",
+          "wsgi.py",
+          "asgi.py",
+          "cli.py",
+          "__main__.py",
+        ];
+
+        if (knownEntryFiles.includes(fileName)) {
+          return true;
+        }
+
+        return /if\s+__name__\s*==\s*["']__main__["']/.test(
+          file.content
+        );
+      }
+
+      // Java
+      if (path.endsWith(".java")) {
+        return /\bpublic\s+static\s+void\s+main\s*\(/.test(
+          file.content
+        );
+      }
+
+      // Go
+      if (path.endsWith(".go")) {
+        const hasMainPackage =
+          /^\s*package\s+main\b/m.test(file.content);
+
+        const hasMainFunction =
+          /^\s*func\s+main\s*\(/m.test(file.content);
+
+        return hasMainPackage && hasMainFunction;
+      }
+
+      return false;
+    })
+    .map((file) => file.path);
 }
 
+
+
 function findUnusedFiles(
-  filePaths: string[],
+  files: SourceFileInput[],
   edges: {
     source: string;
     target: string;
     specifier: string;
   }[]
 ): string[] {
-  const entryPoints = getEntryPoints(filePaths);
+  const entryPoints = getEntryPoints(files);
 
   if (entryPoints.length === 0) {
     return [];
   }
 
+  const getLanguage = (filePath: string): string => {
+    const extension = filePath
+      .split(".")
+      .pop()
+      ?.toLowerCase();
+
+    switch (extension) {
+      case "js":
+        return "javascript";
+      case "jsx":
+        return "jsx";
+      case "ts":
+        return "typescript";
+      case "tsx":
+        return "tsx";
+      case "py":
+        return "python";
+      case "java":
+        return "java";
+      case "go":
+        return "go";
+      default:
+        return "unknown";
+    }
+  };
+
+  const activeLanguages = new Set(
+    entryPoints.map(getLanguage)
+  );
+
   const adjacency = new Map<string, string[]>();
 
-  for (const filePath of filePaths) {
-    adjacency.set(filePath, []);
+  for (const file of files) {
+    adjacency.set(file.path, []);
   }
 
   for (const edge of edges) {
@@ -325,22 +547,36 @@ function findUnusedFiles(
     }
   }
 
-  return filePaths.filter((filePath) => {
-    if (reachable.has(filePath)) return false;
+  return files
+    .filter((file) => {
+      const filePath = file.path;
+      const language = getLanguage(filePath);
 
-    if (/\.d\.ts$/i.test(filePath)) return false;
+      if (!activeLanguages.has(language)) {
+        return false;
+      }
 
-    if (
-      /(^|\/)(next|vite|vitest|jest|eslint|postcss|tailwind|prettier|babel|webpack|tsconfig|postcss)\.config\./i.test(
-        filePath
-      )
-    ) {
-      return false;
-    }
+      if (reachable.has(filePath)) {
+        return false;
+      }
 
-    return true;
-  });
+      if (/\.d\.ts$/i.test(filePath)) {
+        return false;
+      }
+
+      if (
+        /(^|\/)(next|vite|vitest|jest|eslint|postcss|tailwind|prettier|babel|webpack|tsconfig|postcss)\.config\./i.test(
+          filePath
+        )
+      ) {
+        return false;
+      }
+
+      return true;
+    })
+    .map((file) => file.path);
 }
+
 
 export async function analyzeRepository(
   files: SourceFileInput[],
@@ -364,6 +600,7 @@ export async function analyzeRepository(
   );
 
   const { baseUrl, mappings } = getPathMappings(tsconfigContent);
+  const goModulePath = getGoModulePath(normalizedFiles);
 
   // JavaScript ve TypeScript analizi
   const tsAnalyzedFiles: AnalyzedFile[] = jsTsFiles.map(
@@ -572,56 +809,73 @@ export async function analyzeRepository(
 
   const externalDependencies = new Set<string>();
 
-  for (const file of analyzedFiles) {
-    for (const specifier of file.imports) {
-      // Python, Java ve Go importları için
-      // JavaScript/TypeScript path çözümlemesi uygulama.
-      if (
-        file.language === "python" ||
-        file.language === "java" ||
-        file.language === "go"
-      ) {
-        externalDependencies.add(specifier);
-        continue;
-      }
+for (const file of analyzedFiles) {
+  for (const specifier of file.imports) {
+    const isPolyglot =
+      file.language === "python" ||
+      file.language === "java" ||
+      file.language === "go";
 
-      const isRelative = specifier.startsWith(".");
+    if (isPolyglot) {
+      const resolvedPaths = resolvePolyglotImport(
+        file,
+        specifier,
+        filePaths,
+        goModulePath
+      ).filter((path: string) => path !== file.path);
 
-      const matchesAlias = mappings.some(
-        (mapping) =>
-          matchPathPattern(mapping.pattern, specifier) !== null
-      );
-
-      const isLocalAlias =
-        !isRelative &&
-        (matchesAlias || specifier.startsWith("@/"));
-
-      if (isRelative || isLocalAlias) {
-        const resolvedPath = resolveImport(
-          file.path,
-          specifier,
-          filePaths,
-          baseUrl,
-          mappings
-        );
-
-        if (resolvedPath) {
+      if (resolvedPaths.length > 0) {
+        for (const target of resolvedPaths) {
           dependencyEdges.push({
             source: file.path,
-            target: resolvedPath,
+            target,
             specifier,
-          });
-        } else {
-          unresolvedImports.push({
-            file: file.path,
-            dependency: specifier,
           });
         }
       } else {
         externalDependencies.add(specifier);
       }
+
+      continue;
+    }
+
+    const isRelative = specifier.startsWith(".");
+
+    const matchesAlias = mappings.some(
+      (mapping) =>
+        matchPathPattern(mapping.pattern, specifier) !== null
+    );
+
+    const isLocalAlias =
+      !isRelative &&
+      (matchesAlias || specifier.startsWith("@/"));
+
+    if (isRelative || isLocalAlias) {
+      const resolvedPath = resolveImport(
+        file.path,
+        specifier,
+        filePaths,
+        baseUrl,
+        mappings
+      );
+
+      if (resolvedPath) {
+        dependencyEdges.push({
+          source: file.path,
+          target: resolvedPath,
+          specifier,
+        });
+      } else {
+        unresolvedImports.push({
+          file: file.path,
+          dependency: specifier,
+        });
+      }
+    } else {
+      externalDependencies.add(specifier);
     }
   }
+}
 
   const dependencyGraph = {
     nodes: analyzedFiles.map((file) => ({
@@ -701,20 +955,16 @@ export async function analyzeRepository(
     .sort((a, b) => b.complexity - a.complexity);
 
   // Kullanılmayan dosya kontrolünü JS/TS dosyalarıyla sınırla.
-  const unusedFiles = findUnusedFiles(
-    tsAnalyzedFiles.map((file) => file.path),
-    dependencyEdges.filter((edge) => {
-      const sourceFile = tsAnalyzedFiles.some(
-        (file) => file.path === edge.source
-      );
+const analyzedPaths = new Set(
+  analyzedFiles.map((file) => file.path)
+);
 
-      const targetFile = tsAnalyzedFiles.some(
-        (file) => file.path === edge.target
-      );
-
-      return sourceFile && targetFile;
-    })
-  );
+const unusedFiles = findUnusedFiles(
+  normalizedFiles.filter((file) =>
+    analyzedPaths.has(file.path)
+  ),
+  dependencyEdges
+);
 
   const syntaxErrors = analyzedFiles
     .filter((file) => file.hasErrors)

@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import type { BundledLanguage } from "shiki";
 import {
   Search,
   ChevronRight,
@@ -35,12 +36,18 @@ type RepositoryTreeEntry = {
   size: number;
 };
 
+type FileNavigationRequest = {
+  path: string;
+  requestId: number;
+};
+
 type FileExplorerProps = {
   owner?: string;
   repo?: string;
   files?: ExplorerFile[];
   repositoryTree?: RepositoryTreeEntry[];
   demo?: boolean;
+  fileNavigationRequest?: FileNavigationRequest | null;
 };
 
 type TreeNode = {
@@ -63,6 +70,7 @@ type OpenTab = {
 
 const VIEWABLE_EXTENSIONS = [
   ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs",
+  ".py", ".go", ".java",
   ".json", ".jsonc", ".md", ".mdx", ".txt", ".text",
   ".css", ".scss", ".sass", ".html", ".htm",
   ".xml", ".svg", ".yml", ".yaml", ".toml", ".ini",
@@ -206,13 +214,14 @@ function getFileIcon(path: string) {
     return { Icon: FileJson, color: "text-amber-400" };
   }
 
-  if (
-    [".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs"].some((ext) =>
-      filename.endsWith(ext)
-    )
-  ) {
-    return { Icon: FileCode2, color: "text-blue-400" };
-  }
+if (
+  [
+    ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs",
+    ".py", ".go", ".java",
+  ].some((ext) => filename.endsWith(ext))
+) {
+  return { Icon: FileCode2, color: "text-blue-400" };
+}
 
   if (
     [".md", ".mdx", ".txt", ".text", "license"].some((ext) =>
@@ -228,7 +237,93 @@ function getFileIcon(path: string) {
 
   return { Icon: File, color: "text-[#687589]" };
 }
+  type SyntaxToken = {
+  content: string;
+  color?: string;
+  fontStyle?: number;
+};
 
+let highlighterPromise:
+  | ReturnType<typeof import("shiki").createHighlighter>
+  | null = null;
+
+async function getHighlighter() {
+  if (!highlighterPromise) {
+    const { createHighlighter } = await import("shiki");
+
+    highlighterPromise = createHighlighter({
+      themes: ["github-dark"],
+      langs: [
+        "javascript",
+        "typescript",
+        "python",
+        "go",
+        "java",
+        "json",
+        "jsonc",
+        "markdown",
+        "css",
+        "scss",
+        "html",
+        "xml",
+        "yaml",
+        "toml",
+        "ini",
+        "bash",
+        "sql",
+        "graphql",
+        "prisma",
+        "docker",
+        "make",
+        "text",
+      ],
+    });
+  }
+
+  return highlighterPromise;
+}
+
+function getLanguage(path: string): BundledLanguage {
+  const filename = path.split("/").pop()?.toLowerCase() ?? "";
+  const extension = filename.split(".").pop() ?? "";
+
+  if (filename === "dockerfile") return "docker";
+  if (filename === "makefile") return "make";
+
+  const languages: Record<string, BundledLanguage> = {
+    js: "javascript",
+    jsx: "javascript",
+    mjs: "javascript",
+    cjs: "javascript",
+    ts: "typescript",
+    tsx: "typescript",
+    py: "python",
+    go: "go",
+    java: "java",
+    json: "json",
+    jsonc: "jsonc",
+    md: "markdown",
+    mdx: "markdown",
+    css: "css",
+    scss: "scss",
+    html: "html",
+    htm: "html",
+    xml: "xml",
+    svg: "xml",
+    yml: "yaml",
+    yaml: "yaml",
+    toml: "toml",
+    ini: "ini",
+    sh: "bash",
+    bash: "bash",
+    sql: "sql",
+    graphql: "graphql",
+    gql: "graphql",
+    prisma: "prisma",
+  };
+
+  return languages[extension] ?? "text";
+}
 function formatSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -241,6 +336,7 @@ export default function FileExplorer({
   files = [],
   repositoryTree = [],
   demo = false,
+  fileNavigationRequest = null,
 }: FileExplorerProps) {
   const [search, setSearch] = useState("");
   const [expanded, setExpanded] = useState<string[]>([]);
@@ -339,6 +435,45 @@ const fileTree = useMemo(() => {
   }, [fileTree, search]);
 
   const activeTab = tabs.find((tab) => tab.path === activePath);
+  const [highlightedLines, setHighlightedLines] = useState<
+  SyntaxToken[][] | null
+>(null);
+
+useEffect(() => {
+  let cancelled = false;
+
+  async function highlightCode() {
+    if (!activeTab || activeTab.loading || activeTab.error) {
+      setHighlightedLines(null);
+      return;
+    }
+
+    try {
+      const highlighter = await getHighlighter();
+
+      const result = highlighter.codeToTokens(activeTab.content, {
+        lang: getLanguage(activeTab.path),
+        theme: "github-dark",
+      });
+
+      if (!cancelled) {
+        setHighlightedLines(result.tokens);
+      }
+    } catch (error) {
+      console.error("Syntax highlighting error:", error);
+
+      if (!cancelled) {
+        setHighlightedLines(null);
+      }
+    }
+  }
+
+  highlightCode();
+
+  return () => {
+    cancelled = true;
+  };
+}, [activeTab?.path, activeTab?.content, activeTab?.loading, activeTab?.error]);
 
   async function openFile(file: RepositoryTreeEntry) {
     if (!isViewableFile(file.path)) return;
@@ -424,7 +559,36 @@ const fileTree = useMemo(() => {
       );
     }
   }
+useEffect(() => {
+  if (!fileNavigationRequest) return;
 
+  const targetFile = treeEntries.find(
+    (file) => file.path === fileNavigationRequest.path
+  );
+
+  if (!targetFile || !isViewableFile(targetFile.path)) {
+    console.warn(
+      "File Explorer: Requested file was not found:",
+      fileNavigationRequest.path
+    );
+    return;
+  }
+
+  // Dosyanın bulunduğu bütün klasörleri aç.
+  const folders = targetFile.path
+    .split("/")
+    .slice(0, -1)
+    .map((_, index, parts) =>
+      parts.slice(0, index + 1).join("/")
+    );
+
+  setExpanded((current) =>
+    Array.from(new Set([...current, ...folders]))
+  );
+
+  // Dosyayı editörde aç.
+  void openFile(targetFile);
+}, [fileNavigationRequest, treeEntries]);
   function closeTab(path: string) {
     const index = tabs.findIndex((tab) => tab.path === path);
     const remaining = tabs.filter((tab) => tab.path !== path);
@@ -814,22 +978,51 @@ const folderCount = useMemo(() => {
                   </span>
                 </div>
 
-                <pre className="min-w-max py-4 font-mono text-[12px] leading-[23px]">
-                  {activeTab.content.split("\n").map((line, index) => (
-                    <div
-                      key={index}
-                      className="flex min-h-[23px] hover:bg-[#171d28]"
-                    >
-                      <span className="sticky left-0 w-14 shrink-0 select-none border-r border-[#283241] bg-[#10141c] pr-4 text-right text-[10px] text-[#526078]">
-                        {index + 1}
-                      </span>
+<pre className="min-w-max py-4 font-mono text-[12px] leading-[23px]">
+  {activeTab.content.split("\n").map((line, index) => {
+    const tokens = highlightedLines?.[index];
 
-                      <code className="whitespace-pre px-4 text-[#c7d1df]">
-                        {line || " "}
-                      </code>
-                    </div>
-                  ))}
-                </pre>
+    return (
+      <div
+        key={index}
+        className="flex min-h-[23px] hover:bg-[#171d28]"
+      >
+        <span className="sticky left-0 z-[1] w-14 shrink-0 select-none border-r border-[#283241] bg-[#10141c] pr-4 text-right text-[10px] text-[#526078]">
+          {index + 1}
+        </span>
+
+        <code className="whitespace-pre px-4 text-[#c7d1df]">
+          {tokens ? (
+            tokens.map((token, tokenIndex) => (
+              <span
+                key={tokenIndex}
+                style={{
+                  color: token.color,
+                  fontStyle:
+                    token.fontStyle && (token.fontStyle & 1)
+                      ? "italic"
+                      : undefined,
+                  fontWeight:
+                    token.fontStyle && (token.fontStyle & 2)
+                      ? "bold"
+                      : undefined,
+                  textDecoration:
+                    token.fontStyle && (token.fontStyle & 4)
+                      ? "underline"
+                      : undefined,
+                }}
+              >
+                {token.content}
+              </span>
+            ))
+          ) : (
+            line || " "
+          )}
+        </code>
+      </div>
+    );
+  })}
+</pre>
               </div>
             )}
           </div>

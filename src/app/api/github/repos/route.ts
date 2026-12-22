@@ -1,11 +1,31 @@
+
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+
+type GitHubRepository = {
+  id: number;
+  name: string;
+  full_name: string;
+  description: string | null;
+  html_url: string;
+  language: string | null;
+  stargazers_count: number;
+  forks_count: number;
+  updated_at: string;
+  default_branch: string;
+  private: boolean;
+  fork: boolean;
+  archived: boolean;
+  disabled: boolean;
+  owner: {
+    login: string;
+  };
+};
 
 export async function GET() {
   try {
     const supabase = await createClient();
 
-    // 1. Kullanıcı oturumunu doğrula
     const {
       data: { user },
       error: userError,
@@ -18,7 +38,6 @@ export async function GET() {
       );
     }
 
-    // 2. GitHub token kontrolü
     const {
       data: { session },
     } = await supabase.auth.getSession();
@@ -28,14 +47,14 @@ export async function GET() {
     if (!githubToken) {
       return NextResponse.json(
         {
-          error: "GitHub access token not found. Please reconnect GitHub.",
+          error:
+            "GitHub access token bulunamadı. Lütfen GitHub hesabınızı yeniden bağlayın.",
           reconnectRequired: true,
         },
         { status: 401 }
       );
     }
 
-    // 3. GitHub kullanıcı adını al
     const username =
       user.user_metadata?.user_name ||
       user.user_metadata?.preferred_username;
@@ -47,89 +66,128 @@ export async function GET() {
       );
     }
 
-    // 4. GitHub API üzerinden depoları getir
-    const response = await fetch(
-      `https://api.github.com/users/${encodeURIComponent(username)}/repos?type=owner&sort=updated&per_page=100`,
-      {
-        headers: {
-          Accept: "application/vnd.github+json",
-          Authorization: `Bearer ${githubToken}`,
-          "X-GitHub-Api-Version": "2022-11-28",
-        },
-        cache: "no-store",
-      }
-    );
+    const repositories: GitHubRepository[] = [];
+    const seenRepositoryIds = new Set<number>();
 
-    if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
+    let page = 1;
 
-      console.error("GitHub repositories API error:", {
-        status: response.status,
-        message: errorData.message,
+    while (true) {
+      const params = new URLSearchParams({
+        visibility: "all",
+        affiliation: "owner,collaborator,organization_member",
+        sort: "updated",
+        direction: "desc",
+        per_page: "100",
+        page: String(page),
       });
 
-      if (response.status === 401) {
+      const response = await fetch(
+        `https://api.github.com/user/repos?${params.toString()}`,
+        {
+          headers: {
+            Accept: "application/vnd.github+json",
+            Authorization: `Bearer ${githubToken}`,
+            "X-GitHub-Api-Version": "2022-11-28",
+          },
+          cache: "no-store",
+        }
+      );
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+
+        console.error("GitHub repositories API error:", {
+          status: response.status,
+          message: errorData.message,
+        });
+
+        if (response.status === 401) {
+          return NextResponse.json(
+            {
+              error:
+                "GitHub bağlantınızın süresi dolmuş. Lütfen yeniden bağlanın.",
+              reconnectRequired: true,
+            },
+            { status: 401 }
+          );
+        }
+
+        if (response.status === 403) {
+          return NextResponse.json(
+            {
+              error:
+                "GitHub depo erişimi reddedildi. OAuth izinlerini ve API kullanım limitini kontrol edin.",
+              reconnectRequired: true,
+              githubMessage: errorData.message || null,
+            },
+            { status: 403 }
+          );
+        }
+
         return NextResponse.json(
           {
-            error: "GitHub bağlantınızın süresi dolmuş. Lütfen yeniden bağlanın.",
-            reconnectRequired: true,
+            error: "GitHub depoları alınamadı.",
+            githubStatus: response.status,
+            githubMessage:
+              errorData.message || "Unknown GitHub API error.",
           },
-          { status: 401 }
+          { status: response.status }
         );
       }
 
-      return NextResponse.json(
-        {
-          error: "GitHub depoları alınamadı.",
-          githubStatus: response.status,
-          githubMessage: errorData.message || "Unknown GitHub API error.",
+      const batch: unknown = await response.json();
+
+      if (!Array.isArray(batch)) {
+        return NextResponse.json(
+          { error: "GitHub geçerli bir depo listesi döndürmedi." },
+          { status: 502 }
+        );
+      }
+
+      for (const repository of batch as GitHubRepository[]) {
+        if (!seenRepositoryIds.has(repository.id)) {
+          seenRepositoryIds.add(repository.id);
+          repositories.push(repository);
+        }
+      }
+
+      if (batch.length < 100) {
+        break;
+      }
+
+      page++;
+    }
+
+    const formattedRepositories = repositories.map((repository) => ({
+      id: repository.id,
+      name: repository.name,
+      fullName: repository.full_name,
+      owner: repository.owner.login,
+      description: repository.description,
+      url: repository.html_url,
+      language: repository.language,
+      stars: repository.stargazers_count,
+      forks: repository.forks_count,
+      updatedAt: repository.updated_at,
+      defaultBranch: repository.default_branch,
+      isPrivate: repository.private,
+      isFork: repository.fork,
+      isArchived: repository.archived,
+      isDisabled: repository.disabled,
+    }));
+
+    return NextResponse.json(
+      {
+        username,
+        total: formattedRepositories.length,
+        repositories: formattedRepositories,
+      },
+      {
+        headers: {
+          "Cache-Control": "no-store, max-age=0",
         },
-        { status: response.status }
-      );
-    }
-
-    // 5. Depoları işle
-    const repositories = await response.json();
-
-    if (!Array.isArray(repositories)) {
-      return NextResponse.json(
-        { error: "GitHub geçerli bir depo listesi döndürmedi." },
-        { status: 502 }
-      );
-    }
-
-    const publicRepositories = repositories
-      .filter((repo: { private: boolean }) => !repo.private)
-      .map(
-        (repo: {
-          id: number;
-          name: string;
-          full_name: string;
-          description: string | null;
-          html_url: string;
-          language: string | null;
-          stargazers_count: number;
-          forks_count: number;
-          updated_at: string;
-          default_branch: string;
-        }) => ({
-          id: repo.id,
-          name: repo.name,
-          fullName: repo.full_name,
-          description: repo.description,
-          url: repo.html_url,
-          language: repo.language,
-          stars: repo.stargazers_count,
-          forks: repo.forks_count,
-          updatedAt: repo.updated_at,
-          defaultBranch: repo.default_branch,
-        })
-      );
-
-    return NextResponse.json({
-      username,
-      repositories: publicRepositories,
-    });
+      }
+    );
   } catch (error) {
     console.error("Repository API error:", error);
 

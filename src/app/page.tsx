@@ -16,7 +16,6 @@ import {
   CircleAlert,
   Code2,
   FileCode2,
-  Download,
   FolderGit2,
   GitBranch,
   GitFork,
@@ -57,6 +56,7 @@ type Repository = {
   forks: number;
   updatedAt: string;
   defaultBranch: string;
+  isPrivate: boolean;
 };
 
 type ActivityEntry = {
@@ -161,6 +161,14 @@ type AnalysisResult = {
 };
 
 export default function Home() {
+  type GitHubStatus =
+  | "loading"
+  | "connected"
+  | "disconnected"
+  | "reconnect";
+
+const [githubStatus, setGithubStatus] =
+  useState<GitHubStatus>("loading");
 const [settingsTab, setSettingsTab] = useState<
   "account" | "application"
 >("account");
@@ -173,7 +181,83 @@ const [developerProfile, setDeveloperProfile] = useState<{
   email: "",
   avatar: "",
 });
+useEffect(() => {
+  const supabase = createClient();
+  let mounted = true;
 
+  async function checkConnection(session: any) {
+    if (!mounted) return;
+
+    if (!session) {
+      setGithubStatus("disconnected");
+      return;
+    }
+
+    const provider = session.user?.app_metadata?.provider;
+
+    const isGitHub =
+      provider === "github" ||
+      session.user?.identities?.some(
+        (identity: any) => identity.provider === "github"
+      );
+
+    if (!isGitHub) {
+      setGithubStatus("disconnected");
+      return;
+    }
+
+    if (!session.provider_token) {
+      setGithubStatus("reconnect");
+      return;
+    }
+
+    try {
+      const response = await fetch("/api/github/repos", {
+        method: "GET",
+        cache: "no-store",
+      });
+
+      if (!mounted) return;
+
+      if (response.status === 401) {
+        setGithubStatus("reconnect");
+        return;
+      }
+
+      setGithubStatus(
+        response.ok ? "connected" : "reconnect"
+      );
+    } catch {
+      if (mounted) {
+        setGithubStatus("reconnect");
+      }
+    }
+  }
+
+  const {
+    data: { subscription },
+  } = supabase.auth.onAuthStateChange(
+    (_event, session) => {
+      void checkConnection(session);
+    }
+  );
+
+  supabase.auth.getSession().then(({ data, error }) => {
+    if (!mounted) return;
+
+    if (error) {
+      setGithubStatus("reconnect");
+      return;
+    }
+
+    void checkConnection(data.session);
+  });
+
+  return () => {
+    mounted = false;
+    subscription.unsubscribe();
+  };
+}, []);
 useEffect(() => {
   const supabase = createClient();
 
@@ -198,6 +282,9 @@ useEffect(() => {
   void loadProfile();
 }, []);
   const [repositories, setRepositories] = useState<Repository[]>([]);
+  const [selectedRepositoryId, setSelectedRepositoryId] = useState<number | null>(null);
+  const [savingRepositoryId, setSavingRepositoryId] = useState<number | null>(null);
+  const [selectionError, setSelectionError] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
   useEffect(() => {
   if (!settingsOpen) return;
@@ -218,6 +305,11 @@ useEffect(() => {
   const [loadingRepos, setLoadingRepos] = useState(true);
   const [recentActivity, setRecentActivity] = useState<ActivityEntry[]>([]);
   const [repoError, setRepoError] = useState("");
+  const [fileNavigationRequest, setFileNavigationRequest] =
+  useState<{
+    path: string;
+    requestId: number;
+  } | null>(null);
   const [analysisResult, setAnalysisResult] =
     useState<AnalysisResult | null>(null);
   const [analyzingRepo, setAnalyzingRepo] = useState("");
@@ -252,6 +344,33 @@ const [searchQuery, setSearchQuery] = useState("");
     loadRepositories();
   }, []);
   useEffect(() => {
+  async function loadSelectedRepository() {
+    const supabase = createClient();
+
+    const {
+      data: { user },
+      error: userError,
+    } = await supabase.auth.getUser();
+
+    if (userError || !user) return;
+
+    const { data, error } = await supabase
+      .from("selected_repositories")
+      .select("repo_id")
+      .maybeSingle();
+
+    if (error) {
+      console.error("Selected repository loading error:", error);
+      setSelectionError("Saved repository could not be loaded.");
+      return;
+    }
+
+    setSelectedRepositoryId(data?.repo_id ?? null);
+  }
+
+  void loadSelectedRepository();
+}, []);
+  useEffect(() => {
   function handleKeyDown(event: KeyboardEvent) {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
       event.preventDefault();
@@ -269,6 +388,70 @@ const [searchQuery, setSearchQuery] = useState("");
     window.removeEventListener("keydown", handleKeyDown);
   };
 }, []);
+  async function selectRepository(repo: Repository) {
+  setSavingRepositoryId(repo.id);
+  setSelectionError("");
+
+  try {
+    const supabase = createClient();
+
+    const {
+      data: { user },
+      error: userError,
+    } = await supabase.auth.getUser();
+
+    if (userError || !user) {
+      throw new Error("Please sign in before selecting a repository.");
+    }
+
+    const { error } = await supabase
+      .from("selected_repositories")
+      .upsert(
+        {
+          user_id: user.id,
+          repo_id: repo.id,
+          name: repo.name,
+          full_name: repo.fullName,
+          description: repo.description,
+          url: repo.url,
+          language: repo.language,
+          default_branch: repo.defaultBranch,
+          is_private: repo.isPrivate,
+          selected_at: new Date().toISOString(),
+        },
+        {
+          onConflict: "user_id",
+        }
+      );
+
+    if (error) {
+      throw error;
+    }
+
+    setSelectedRepositoryId(repo.id);
+  } catch (error) {
+    console.error("Repository selection error:", error);
+
+    setSelectionError(
+      error instanceof Error
+        ? error.message
+        : "Repository could not be saved."
+    );
+  } finally {
+    setSavingRepositoryId(null);
+  }
+}
+function navigateToFile(path: string) {
+  setFileNavigationRequest((current) => ({
+    path,
+    requestId: (current?.requestId ?? 0) + 1,
+  }));
+
+  document.getElementById("files")?.scrollIntoView({
+    behavior: "smooth",
+    block: "start",
+  });
+}
   async function runAnalysis(repo: Repository) {
     setAnalyzingRepo(repo.fullName);
     setAnalysisError("");
@@ -321,58 +504,6 @@ setRecentActivity((current) => [
     }
   }
 
-function exportAnalysisReport() {
-  if (!analysisResult) return;
-
-  const report = {
-    application: "RepoLens",
-    reportGeneratedAt: new Date().toISOString(),
-
-    repository: {
-      name: analysisResult.repository,
-      branch: analysisResult.branch,
-      commitSha: analysisResult.commitSha,
-      analyzedAt: analysisResult.analyzedAt,
-    },
-
-    summary: analysisResult.summary,
-
-    codeHealth: {
-      largeFiles: analysisResult.codeHealth.largeFiles.map((file) => file.path),
-      highComplexityFiles: analysisResult.codeHealth.highComplexityFiles.map(
-        (file) => file.path
-      ),
-      unusedFiles: analysisResult.codeHealth.unusedFiles,
-      syntaxErrors: analysisResult.codeHealth.syntaxErrors,
-    },
-
-    dependencies: {
-      external: analysisResult.externalDependencies,
-      unresolved: analysisResult.unresolvedImports,
-      circular: analysisResult.circularDependencies,
-    },
-
-    components: analysisResult.components,
-    files: analysisResult.files,
-  };
-
-  const blob = new Blob(
-    [JSON.stringify(report, null, 2)],
-    { type: "application/json" }
-  );
-
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-
-  link.href = url;
-  link.download = `repolens-${analysisResult.repository.replace("/", "-")}-report.json`;
-
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-
-  URL.revokeObjectURL(url);
-}
 
 const searchResults = [
   ...repositories.map((repo) => ({
@@ -564,7 +695,7 @@ const dashboardStats: {
         <div className="mb-8">
           <h2 className="text-lg font-semibold text-white">Settings</h2>
           <p className="mt-1 text-xs text-[#8994a7]">
-            Manage your environment
+              Public and private repositories from your GitHub account.
           </p>
         </div>
 
@@ -687,12 +818,37 @@ const dashboardStats: {
                     <p className="mt-1 truncate text-xs text-[#8994a7]">
                       {developerProfile.email || "Email unavailable"}
                     </p>
-                    <div className="mt-2 flex items-center gap-1.5">
-                      <span className="h-1.5 w-1.5 rounded-full bg-[#48b99a]" />
-                      <span className="text-[11px] text-[#48b99a]">
-                        Connected
-                      </span>
-                    </div>
+<div className="mt-3">
+  {githubStatus === "loading" && (
+    <span className="inline-flex items-center gap-2 text-xs text-[#8994a7]">
+      <span className="h-2 w-2 animate-pulse rounded-full bg-[#8994a7]" />
+      Checking...
+    </span>
+  )}
+
+  {githubStatus === "connected" && (
+    <span className="inline-flex items-center gap-2 text-xs text-[#48b99a]">
+      <span className="h-2 w-2 rounded-full bg-[#48b99a]" />
+      Connected
+    </span>
+  )}
+
+  {githubStatus === "disconnected" && (
+    <span className="inline-flex items-center gap-2 text-xs text-[#e17887]">
+      <span className="h-2 w-2 rounded-full bg-[#e17887]" />
+      Not connected
+    </span>
+  )}
+
+  {githubStatus === "reconnect" && (
+    <span className="inline-flex items-center gap-2 text-xs text-[#e5ae62]">
+      <span className="h-2 w-2 rounded-full bg-[#e5ae62]" />
+      Reconnect required
+    </span>
+  )}
+</div>
+                    
+                  
                   </div>
                 </div>
               </div>
@@ -743,14 +899,6 @@ const dashboardStats: {
                 </p>
               </div>
 
-              <div className="rounded-xl border border-[#283241] bg-[#10141c] p-5">
-                <h4 className="text-sm font-semibold text-white">
-                  Reports
-                </h4>
-                <p className="mt-2 text-xs leading-6 text-[#8994a7]">
-                  Export repository analysis results in JSON format.
-                </p>
-              </div>
             </div>
           )}
         </div>
@@ -838,108 +986,141 @@ const dashboardStats: {
             })}
           </section>
 
-          {/* Repository list */}
-          <section id="repositories" className="space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-lg font-semibold">Your Repositories</h3>
-                <p className="mt-1 text-xs text-[#8994a7]">
-                  Public repositories from your GitHub account.
-                </p>
-              </div>
 
-              <span className="rounded-lg border border-[#283241] bg-[#171d28] px-3 py-1.5 text-xs text-[#8994a7]">
-                {repositories.length} repositories
-              </span>
+{/* Repository list */}
+<section id="repositories" className="space-y-4">
+  <div className="flex items-center justify-between">
+    <div>
+      <h3 className="text-lg font-semibold">Your Repositories</h3>
+      <p className="mt-1 text-xs text-[#8994a7]">
+        Configure your RepoLens workspace.
+      </p>
+    </div>
+
+    <span className="rounded-lg border border-[#283241] bg-[#171d28] px-3 py-1.5 text-xs text-[#8994a7]">
+      {repositories.length} repositories
+    </span>
+  </div>
+
+  {selectionError && (
+    <div className="rounded-xl border border-[#e17887]/30 bg-[#e17887]/5 p-4 text-xs text-[#e17887]">
+      {selectionError}
+    </div>
+  )}
+
+  {loadingRepos ? (
+    <div className="rounded-xl border border-[#283241] bg-[#171d28] p-8 text-center text-sm text-[#8994a7]">
+      Loading repositories...
+    </div>
+  ) : repoError ? (
+    <div className="rounded-xl border border-[#e17887]/30 bg-[#e17887]/5 p-6 text-sm text-[#e17887]">
+      {repoError}
+    </div>
+  ) : repositories.length === 0 ? (
+    <div className="rounded-xl border border-dashed border-[#344052] p-8 text-center text-sm text-[#8994a7]">
+      No repositories found.
+    </div>
+  ) : (
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+      {repositories.map((repo) => (
+        <div
+          key={repo.id}
+          className="group rounded-xl border border-[#283241] bg-[#171d28] p-5 transition hover:border-[#465b91] hover:bg-[#1b2330]"
+        >
+          <div className="flex items-start justify-between">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#7595f5]/10 text-[#8ba5ff]">
+              <FolderGit2 size={20} />
             </div>
 
-            {loadingRepos ? (
-              <div className="rounded-xl border border-[#283241] bg-[#171d28] p-8 text-center text-sm text-[#8994a7]">
-                Loading repositories...
-              </div>
-            ) : repoError ? (
-              <div className="rounded-xl border border-[#e17887]/30 bg-[#e17887]/5 p-6 text-sm text-[#e17887]">
-                {repoError}
-              </div>
-            ) : repositories.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-[#344052] p-8 text-center text-sm text-[#8994a7]">
-                No public repositories found.
-              </div>
+            <a
+              href={repo.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[#687589] transition hover:text-white"
+              title="Open on GitHub"
+            >
+              <ArrowUpRight size={17} />
+            </a>
+          </div>
+
+          <h4 className="mt-4 font-semibold text-white transition group-hover:text-[#9bb2ff]">
+            {repo.name}
+          </h4>
+
+          <span
+            className={`mt-2 inline-flex rounded-md px-2 py-1 text-[10px] font-medium ${
+              repo.isPrivate
+                ? "border border-[#e7a64b]/25 bg-[#e7a64b]/10 text-[#e7a64b]"
+                : "border border-[#48b99a]/25 bg-[#48b99a]/10 text-[#48b99a]"
+            }`}
+          >
+            {repo.isPrivate ? "Private" : "Public"}
+          </span>
+
+          <p className="mt-2 min-h-10 text-xs leading-5 text-[#8994a7]">
+            {repo.description || "No description provided."}
+          </p>
+
+          <div className="mt-5 flex flex-wrap items-center gap-4 border-t border-[#283241] pt-4 text-xs text-[#8994a7]">
+            <span className="flex items-center gap-1.5">
+              <Code2 size={14} />
+              {repo.language || "Unknown"}
+            </span>
+
+            <span className="flex items-center gap-1.5">
+              <GitBranch size={14} />
+              {repo.defaultBranch}
+            </span>
+
+            <span className="flex items-center gap-1.5">
+              <GitFork size={14} />
+              {repo.forks}
+            </span>
+          </div>
+
+          <p className="mt-3 text-[11px] text-[#687589]">
+            Updated {new Date(repo.updatedAt).toLocaleDateString("en-US")}
+          </p>
+
+          <button
+            onClick={() => selectRepository(repo)}
+            disabled={savingRepositoryId !== null}
+            className={`mt-5 flex w-full items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${
+              selectedRepositoryId === repo.id
+                ? "border-[#48b99a]/40 bg-[#48b99a]/10 text-[#48b99a]"
+                : "border-[#344052] bg-[#202938] text-[#c4ccda] hover:border-[#7595f5] hover:text-white"
+            }`}
+          >
+            {savingRepositoryId === repo.id
+              ? "Saving..."
+              : selectedRepositoryId === repo.id
+                ? "✓ Selected Repository"
+                : "Select Repository"}
+          </button>
+
+          <button
+            onClick={() => runAnalysis(repo)}
+            disabled={analyzingRepo !== "" || loadingRepos}
+            className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-[#465b91] bg-[#7595f5]/10 px-4 py-2.5 text-xs font-semibold text-[#a7bbff] transition hover:bg-[#7595f5]/20 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {analyzingRepo === repo.fullName ? (
+              <>
+                <Activity size={14} className="animate-spin" />
+                Analyzing...
+              </>
             ) : (
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-                {repositories.map((repo) => (
-                  <div
-                    key={repo.id}
-                    className="group rounded-xl border border-[#283241] bg-[#171d28] p-5 transition hover:border-[#465b91] hover:bg-[#1b2330]"
-                  >
-                    <div className="flex items-start justify-between">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#7595f5]/10 text-[#8ba5ff]">
-                        <FolderGit2 size={20} />
-                      </div>
-
-                      <a
-                        href={repo.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-[#687589] transition hover:text-white"
-                        title="Open on GitHub"
-                      >
-                        <ArrowUpRight size={17} />
-                      </a>
-                    </div>
-
-                    <h4 className="mt-4 font-semibold text-white transition group-hover:text-[#9bb2ff]">
-                      {repo.name}
-                    </h4>
-
-                    <p className="mt-2 min-h-10 text-xs leading-5 text-[#8994a7]">
-                      {repo.description || "No description provided."}
-                    </p>
-
-                    <div className="mt-5 flex flex-wrap items-center gap-4 border-t border-[#283241] pt-4 text-xs text-[#8994a7]">
-                      <span className="flex items-center gap-1.5">
-                        <Code2 size={14} />
-                        {repo.language || "Unknown"}
-                      </span>
-
-                      <span className="flex items-center gap-1.5">
-                        <GitBranch size={14} />
-                        {repo.defaultBranch}
-                      </span>
-
-                      <span className="flex items-center gap-1.5">
-                        <GitFork size={14} />
-                        {repo.forks}
-                      </span>
-                    </div>
-
-                    <p className="mt-3 text-[11px] text-[#687589]">
-                      Updated{" "}
-                      {new Date(repo.updatedAt).toLocaleDateString("en-US")}
-                    </p>
-
-                    <button
-                      onClick={() => runAnalysis(repo)}
-                      disabled={analyzingRepo !== "" || loadingRepos}
-                      className="mt-5 flex w-full items-center justify-center gap-2 rounded-lg border border-[#465b91] bg-[#7595f5]/10 px-4 py-2.5 text-xs font-semibold text-[#a7bbff] transition hover:bg-[#7595f5]/20 disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      {analyzingRepo === repo.fullName ? (
-                        <>
-                          <Activity size={14} className="animate-spin" />
-                          Analyzing...
-                        </>
-                      ) : (
-                        <>
-                          Analyze Repository
-                          <ArrowUpRight size={14} />
-                        </>
-                      )}
-                    </button>
-                  </div>
-                ))}
-              </div>
+              <>
+                Analyze Repository
+                <ArrowUpRight size={14} />
+              </>
             )}
-          </section>
+          </button>
+        </div>
+      ))}
+    </div>
+  )}
+</section>
+
 
           {/* Analysis error */}
           {analysisError && (
@@ -978,20 +1159,9 @@ const dashboardStats: {
       Branch: {analysisResult.branch}
     </p>
   </div>
-
-  <button
-    onClick={exportAnalysisReport}
-    className="flex items-center justify-center gap-2 rounded-lg border border-[#465b91] bg-[#7595f5]/10 px-4 py-2.5 text-xs font-semibold text-[#a7bbff] transition hover:bg-[#7595f5]/20"
-  >
-    <Download size={15} />
-    Export Report
-  </button>
 </div>
 
 
-                  <p className="mt-1 text-xs text-[#8994a7]">
-                    Branch: {analysisResult.branch}
-                  </p>
                 </div>
 
                 <span className="text-xs text-[#687589]">
@@ -1151,12 +1321,13 @@ const dashboardStats: {
 
   {analysisResult ? (
 
-  <FileExplorer
-    owner={analysisResult.repository.split("/")[0]}
-    repo={analysisResult.repository.split("/")[1]}
-    files={analysisResult.files}
-    repositoryTree={analysisResult.repositoryTree}
-  />
+<FileExplorer
+  owner={analysisResult.repository.split("/")[0]}
+  repo={analysisResult.repository.split("/")[1]}
+  files={analysisResult.files}
+  repositoryTree={analysisResult.repositoryTree}
+  fileNavigationRequest={fileNavigationRequest}
+/>
 ) : (
   <FileExplorer
     owner="demo"
@@ -1171,11 +1342,12 @@ const dashboardStats: {
           {/* Code Health */}
          <section id="code-health" className="scroll-mt-24 space-y-5">
   {analysisResult ? (
-    <CodeHealth
-      codeHealth={analysisResult.codeHealth}
-      unresolvedImports={analysisResult.unresolvedImports}
-      circularDependencies={analysisResult.circularDependencies}
-    />
+<CodeHealth
+  codeHealth={analysisResult.codeHealth}
+  unresolvedImports={analysisResult.unresolvedImports}
+  circularDependencies={analysisResult.circularDependencies}
+  onGoToFile={navigateToFile}
+/>
   ) : (
     <div className="rounded-2xl border border-[#283241] bg-[#171d28] p-8 text-center">
       <ShieldCheck className="mx-auto h-10 w-10 text-[#7595f5]" />

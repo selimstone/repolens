@@ -6,6 +6,7 @@ const MAX_FILE_SIZE = 500 * 1024;
 const SUPPORTED_EXTENSIONS = [
   ".js", ".jsx", ".ts", ".tsx",
   ".mjs", ".cjs",
+  ".py", ".go", ".java",
   ".json", ".jsonc",
   ".md", ".mdx",
   ".txt", ".text",
@@ -145,10 +146,12 @@ export async function GET(request: Request) {
       );
     }
 
-    const content = Buffer.from(
-      blob.content,
-      "base64"
-    ).toString("utf-8");
+const content = Buffer.from(
+  blob.content,
+  "base64"
+)
+  .toString("utf-8")
+  .replace(/^\uFEFF/, "");
 
     return NextResponse.json({
       repository: `${owner}/${repo}`,

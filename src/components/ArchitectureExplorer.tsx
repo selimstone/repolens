@@ -46,12 +46,22 @@ type GraphEdge = {
 
 type AnalyzedFile = {
   path: string;
+  language?:
+    | "javascript"
+    | "typescript"
+    | "jsx"
+    | "tsx"
+    | "python"
+    | "java"
+    | "go";
   lines: number;
   imports: string[];
   components: string[];
   stateHooks: number;
   jsxElements: number;
   functions: number;
+  classes?: number;
+  complexity?: number;
   hasErrors: boolean;
 };
 
@@ -71,7 +81,7 @@ function normalizePath(value: string): string {
 }
 
 function getExtension(path: string): string {
-  const match = path.toLowerCase().match(/\.(tsx|ts|jsx|js)$/);
+  const match = path.toLowerCase().match(/\.(tsx|ts|jsx|js|py|java|go)$/);
   return match?.[1] ?? "file";
 }
 
@@ -85,11 +95,32 @@ function getExtensionColor(extension: string): string {
       return "#b69cff";
     case "js":
       return "#e7a64b";
+    case "py":
+      return "#4db6ac";
+    case "java":
+      return "#e17887";
+    case "go":
+      return "#58a6d6";
     default:
       return "#8994a7";
   }
 }
 
+function getLanguageLabel(language?: string, extension?: string): string {
+  const value = language || extension || "file";
+
+  const labels: Record<string, string> = {
+    javascript: "JavaScript",
+    typescript: "TypeScript",
+    jsx: "React JSX",
+    tsx: "React TSX",
+    python: "Python",
+    java: "Java",
+    go: "Go",
+  };
+
+  return labels[value] ?? value.toUpperCase();
+}
 function getFileName(path: string): string {
   return path.split("/").pop() || path;
 }
@@ -638,8 +669,7 @@ labelBgBorderRadius: 5,
                 No files to display
               </h4>
               <p className="mt-1 max-w-sm text-xs leading-5 text-[#8994a7]">
-                No supported JavaScript or TypeScript files were found in
-                this repository.
+No supported JavaScript, TypeScript, Python, Java or Go files were found in this repository.
               </p>
             </div>
           ) : visibleNodes.length === 0 ? (
@@ -710,11 +740,14 @@ labelBgBorderRadius: 5,
 
           <div className="absolute bottom-4 left-4 z-10 flex flex-wrap items-center gap-3 rounded-lg border border-[#283241] bg-[#171d28]/95 px-3 py-2 backdrop-blur">
             {[
-              ["tsx", "#8ba5ff"],
-              ["ts", "#55c2d8"],
-              ["jsx", "#b69cff"],
-              ["js", "#e7a64b"],
-            ].map(([extension, color]) => (
+  ["tsx", "#8ba5ff"],
+  ["ts", "#55c2d8"],
+  ["jsx", "#b69cff"],
+  ["js", "#e7a64b"],
+  ["py", "#4db6ac"],
+  ["java", "#e17887"],
+  ["go", "#58a6d6"],
+].map(([extension, color]) => (
               <div
                 key={extension}
                 className="flex items-center gap-1.5"
@@ -741,6 +774,18 @@ labelBgBorderRadius: 5,
                       <span className="rounded-md border border-[#7595f5]/20 bg-[#7595f5]/10 px-2 py-1 text-[9px] font-bold uppercase text-[#a9bcff]">
                         Selected file
                       </span>
+                      <span
+  className="rounded-md px-2 py-1 text-[9px] font-bold uppercase"
+  style={{
+    color: getExtensionColor(getExtension(selectedNode.path)),
+    backgroundColor: `${getExtensionColor(getExtension(selectedNode.path))}18`,
+  }}
+>
+  {getLanguageLabel(
+    selectedFile?.language,
+    getExtension(selectedNode.path)
+  )}
+</span>
                       {selectedFile?.hasErrors && (
                         <span className="rounded-md border border-[#e17887]/20 bg-[#e17887]/10 px-2 py-1 text-[9px] font-semibold text-[#e99aa5]">
                           Parse errors
@@ -911,31 +956,44 @@ labelBgBorderRadius: 5,
                   )}
                 </section>
 
-                <section>
-                  <h5 className="mb-2 text-[11px] font-semibold text-[#edf1f7]">
-                    File metrics
-                  </h5>
+<section>
+  <h5 className="mb-2 text-[11px] font-semibold text-[#edf1f7]">
+    File metrics
+  </h5>
 
-                  <div className="space-y-2 rounded-lg border border-[#283241] bg-[#171d28] p-3">
-                    {[
-                      ["JSX elements", selectedFile?.jsxElements ?? 0],
-                      ["State hooks", selectedFile?.stateHooks ?? 0],
-                      ["Imports", selectedFile?.imports.length ?? 0],
-                    ].map(([label, value]) => (
-                      <div
-                        key={String(label)}
-                        className="flex items-center justify-between"
-                      >
-                        <span className="text-[10px] text-[#8994a7]">
-                          {label}
-                        </span>
-                        <span className="text-[10px] font-semibold text-[#edf1f7]">
-                          {value}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </section>
+  <div className="space-y-2 rounded-lg border border-[#283241] bg-[#171d28] p-3">
+    {[
+      ...(selectedFile?.language === "python" ||
+      selectedFile?.language === "java" ||
+      selectedFile?.language === "go"
+        ? [
+            ["Classes / Structs", selectedFile?.classes ?? 0],
+            ["Complexity", selectedFile?.complexity ?? 0],
+          ]
+        : [
+            ["JSX elements", selectedFile?.jsxElements ?? 0],
+            ["State hooks", selectedFile?.stateHooks ?? 0],
+            ["Classes", selectedFile?.classes ?? 0],
+            ["Complexity", selectedFile?.complexity ?? 0],
+          ]),
+      ["Functions", selectedFile?.functions ?? 0],
+      ["Imports", selectedFile?.imports.length ?? 0],
+    ].map(([label, value]) => (
+      <div
+        key={String(label)}
+        className="flex items-center justify-between"
+      >
+        <span className="text-[10px] text-[#8994a7]">
+          {label}
+        </span>
+
+        <span className="text-[10px] font-semibold text-[#edf1f7]">
+          {value}
+        </span>
+      </div>
+    ))}
+  </div>
+</section>
               </div>
             </div>
           ) : (

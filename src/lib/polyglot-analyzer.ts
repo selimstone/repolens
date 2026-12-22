@@ -1,6 +1,7 @@
 
 import { Parser, Language } from "web-tree-sitter";
-import { getWasmPath } from "tree-sitter-wasm";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 
 export type PolyglotFileInput = {
   path: string;
@@ -41,9 +42,14 @@ const COMPLEXITY_TYPES = new Set([
   "while_statement",
   "catch_clause",
   "conditional_expression",
+  "ternary_expression",
   "case_clause",
+  "expression_case",
+  "type_case",
   "switch_statement",
   "select_statement",
+  "do_statement",
+  "enhanced_for_statement",
 ]);
 
 let initialization: Promise<void> | null = null;
@@ -53,6 +59,28 @@ const languageCache = new Map<
   Promise<Language>
 >();
 
+function getExtension(filePath: string): string {
+  const fileName = filePath.split(/[\\/]/).pop() ?? filePath;
+  const dotIndex = fileName.lastIndexOf(".");
+
+  if (dotIndex === -1) {
+    return "";
+  }
+
+  return fileName.slice(dotIndex).toLowerCase();
+}
+
+function getNodeFlag(
+  flag: (() => boolean) | boolean
+): boolean {
+  return typeof flag === "function" ? flag() : flag;
+}
+
+/**
+ * Load grammar files directly from node_modules.
+ * This avoids Turbopack rewriting getWasmPath() to
+ * the wrong WASM asset.
+ */
 async function getParserLanguage(
   name: SupportedLanguage
 ): Promise<Language> {
@@ -65,26 +93,114 @@ async function getParserLanguage(
   let languagePromise = languageCache.get(name);
 
   if (!languagePromise) {
-    languagePromise = Language.load(getWasmPath(name));
-    languageCache.set(name, languagePromise);
+    const loadPromise = (async () => {
+      const wasmPath = path.join(
+        process.cwd(),
+        "node_modules",
+        "tree-sitter-wasm",
+        "out",
+        name,
+        `tree-sitter-${name}.wasm`
+      );
+
+      console.log("WASM FILESYSTEM LOAD:", {
+        language: name,
+        wasmPath,
+      });
+
+      const wasmBuffer = await readFile(wasmPath);
+
+      const language = await Language.load(
+        new Uint8Array(wasmBuffer)
+      );
+
+      console.log("WASM GRAMMAR LOADED:", {
+        requested: name,
+        actual: language.name,
+        abiVersion: language.abiVersion,
+      });
+
+      if (language.name && language.name !== name) {
+        throw new Error(
+          `Wrong grammar loaded. Expected ${name}, received ${language.name}`
+        );
+      }
+
+      return language;
+    })();
+
+    languageCache.set(name, loadPromise);
+    languagePromise = loadPromise;
   }
 
   return languagePromise;
 }
 
-function getExtension(path: string): string {
-  const index = path.lastIndexOf(".");
-
-  return index === -1
-    ? ""
-    : path.slice(index).toLowerCase();
+function cleanImportName(value: string): string {
+  return value
+    .trim()
+    .replace(/^["'()]+|["'()]+$/g, "")
+    .replace(/\s+as\s+[\w]+$/i, "")
+    .replace(/\s+#.*$/, "")
+    .trim();
 }
 
-function getNodeFlag(
-  flag: (() => boolean) | boolean
-): boolean {
-  return typeof flag === "function" ? flag() : flag;
+/* -------------------------------- */
+/* Python import analysis            */
+/* -------------------------------- */
+
+function extractPythonImports(
+  content: string,
+  imports: Set<string>
+) {
+  const fromImport = content.match(
+    /^from\s+([.\w]+)\s+import\s+([\s\S]+)$/m
+  );
+
+  if (fromImport) {
+    const moduleName = fromImport[1].trim();
+
+    const importedNames = fromImport[2]
+      .replace(/[()]/g, "")
+      .split(",");
+
+    imports.add(moduleName);
+
+    for (const item of importedNames) {
+      const importedName = cleanImportName(item);
+
+      if (!importedName || importedName === "*") {
+        continue;
+      }
+
+      if (/^\.+$/.test(moduleName)) {
+        imports.add(`${moduleName}${importedName}`);
+      } else {
+        imports.add(`${moduleName}.${importedName}`);
+      }
+    }
+
+    return;
+  }
+
+  const importMatch = content.match(
+    /^import\s+([\s\S]+)$/m
+  );
+
+  if (importMatch) {
+    for (const item of importMatch[1].split(",")) {
+      const importedName = cleanImportName(item);
+
+      if (importedName) {
+        imports.add(importedName);
+      }
+    }
+  }
 }
+
+/* -------------------------------- */
+/* Import extraction                 */
+/* -------------------------------- */
 
 function extractImports(
   rootNode: SyntaxNode,
@@ -95,32 +211,18 @@ function extractImports(
   function visit(node: SyntaxNode) {
     const content = node.text.trim();
 
+    // Python
     if (
       language === "python" &&
-      (node.type === "import_statement" ||
-        node.type === "import_from_statement")
+      (
+        node.type === "import_statement" ||
+        node.type === "import_from_statement"
+      )
     ) {
-      if (node.type === "import_from_statement") {
-        const match = content.match(/^from\s+([\w.]+)/);
-
-        if (match) {
-          imports.add(match[1]);
-        }
-      } else {
-        const match = content.match(/^import\s+(.+)/);
-
-        if (match) {
-          for (const item of match[1].split(",")) {
-            const name = item.trim().split(/\s+as\s+/)[0];
-
-            if (name) {
-              imports.add(name);
-            }
-          }
-        }
-      }
+      extractPythonImports(content, imports);
     }
 
+    // Java
     if (
       language === "java" &&
       node.type === "import_declaration"
@@ -134,11 +236,14 @@ function extractImports(
       }
     }
 
+    // Go
     if (
       language === "go" &&
       node.type === "import_spec"
     ) {
-      const match = content.match(/"([^"]+)"/);
+      const match = content.match(
+        /(?:[\w.]+\s+)?["`]([^"`]+)["`]/
+      );
 
       if (match) {
         imports.add(match[1]);
@@ -159,20 +264,37 @@ function extractImports(
   return [...imports];
 }
 
-function calculateComplexity(rootNode: SyntaxNode): number {
+/* -------------------------------- */
+/* Complexity analysis               */
+/* -------------------------------- */
+
+
+function calculateComplexity(
+  rootNode: SyntaxNode
+): number {
   let complexity = 1;
 
   function visit(node: SyntaxNode) {
+    // Python, Java ve Go kontrol akışı düğümleri
     if (COMPLEXITY_TYPES.has(node.type)) {
       complexity++;
     }
 
+    // Python: and / or operatörleri
+    if (node.type === "boolean_operator") {
+      complexity++;
+    }
+
+    // Java ve Go: &&, || gibi mantıksal operatörler
     if (
       node.type === "binary_expression" ||
       node.type === "logical_expression"
     ) {
-      if (/&&|\|\||\?\?|\band\b|\bor\b/.test(node.text)) {
-        complexity++;
+      const logicalOperators =
+        node.text.match(/&&|\|\||\?\?/g);
+
+      if (logicalOperators) {
+        complexity += logicalOperators.length;
       }
     }
 
@@ -189,6 +311,10 @@ function calculateComplexity(rootNode: SyntaxNode): number {
 
   return complexity;
 }
+
+/* -------------------------------- */
+/* Syntax error detection            */
+/* -------------------------------- */
 
 function collectSyntaxErrors(
   rootNode: SyntaxNode
@@ -223,12 +349,15 @@ function collectSyntaxErrors(
   return errors;
 }
 
+/* -------------------------------- */
+/* AST node counting                 */
+/* -------------------------------- */
+
 function countNodes(
   rootNode: SyntaxNode,
   types: string[]
 ): number {
   let count = 0;
-
   const targetTypes = new Set(types);
 
   function visit(node: SyntaxNode) {
@@ -249,6 +378,10 @@ function countNodes(
 
   return count;
 }
+
+/* -------------------------------- */
+/* Main polyglot analyzer            */
+/* -------------------------------- */
 
 export async function analyzePolyglotFiles(
   files: PolyglotFileInput[]
@@ -274,14 +407,15 @@ export async function analyzePolyglotFiles(
         const tree = parser.parse(file.content);
 
         if (!tree) {
-          throw new Error(`Could not parse ${file.path}`);
+          throw new Error(
+            `Could not parse ${file.path}`
+          );
         }
 
         try {
           const rootNode = tree.rootNode as unknown as SyntaxNode;
 
           const parseErrors = collectSyntaxErrors(rootNode);
-          const imports = extractImports(rootNode, languageName);
 
           const functions = countNodes(rootNode, [
             "function_definition",
@@ -296,6 +430,35 @@ export async function analyzePolyglotFiles(
             "struct_type",
           ]);
 
+          const imports = extractImports(
+            rootNode,
+            languageName
+          );
+
+          const complexity = calculateComplexity(rootNode);
+
+          console.log("POLYGLOT ANALYSIS DEBUG:", {
+            file: file.path,
+            language: languageName,
+            grammar: language.name,
+            contentLength: file.content.length,
+            rootType: rootNode.type,
+            childCount: rootNode.childCount,
+            functions,
+            classes,
+            imports,
+            complexity,
+            parseErrors,
+          });
+
+          if (parseErrors.length > 0) {
+            console.error("POLYGLOT PARSER ERROR:", {
+              file: file.path,
+              language: languageName,
+              errors: parseErrors,
+            });
+          }
+
           return {
             path: file.path,
             language: languageName,
@@ -306,7 +469,7 @@ export async function analyzePolyglotFiles(
             jsxElements: 0,
             functions,
             classes,
-            complexity: calculateComplexity(rootNode),
+            complexity,
             parseErrors,
             hasErrors: parseErrors.length > 0,
           };
