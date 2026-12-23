@@ -69,85 +69,37 @@ type OpenTab = {
   error: string;
 };
 
+type SyntaxToken = {
+  content: string;
+  color?: string;
+  fontStyle?: number;
+};
+
 const VIEWABLE_EXTENSIONS = [
-  // JavaScript / TypeScript
-  ".js", ".jsx", ".ts", ".tsx",
-  ".mjs", ".cjs", ".mts", ".cts",
-
-  // Programming languages
-  ".py", ".go", ".java", ".rs",
-  ".c", ".h", ".cpp", ".cc", ".hpp",
-  ".cs", ".php", ".rb", ".swift",
-  ".kt", ".kts", ".scala", ".lua",
-  ".dart", ".ex", ".exs",
-
-  // Web
-  ".css", ".scss", ".sass", ".less",
-  ".html", ".htm", ".xml", ".svg",
-
-  // Configuration
-  ".json", ".jsonc", ".json5",
-  ".yml", ".yaml", ".toml",
-  ".ini", ".cfg", ".conf",
-  ".properties", ".env.example",
-  ".lock",
-
-  // Documentation
-  ".md", ".mdx", ".txt", ".text",
-  ".rst", ".adoc", ".asciidoc",
-
-  // Scripts
-  ".sh", ".bash", ".zsh",
-  ".bat", ".cmd", ".ps1",
-
-  // Database and API
+  ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".mts", ".cts",
+  ".py", ".go", ".java", ".rs", ".c", ".h", ".cpp", ".cc",
+  ".hpp", ".cs", ".php", ".rb", ".swift", ".kt", ".kts",
+  ".scala", ".lua", ".dart", ".ex", ".exs",
+  ".css", ".scss", ".sass", ".less", ".html", ".htm", ".xml", ".svg",
+  ".json", ".jsonc", ".json5", ".yml", ".yaml", ".toml",
+  ".ini", ".cfg", ".conf", ".properties", ".env.example", ".lock",
+  ".md", ".mdx", ".txt", ".text", ".rst", ".adoc", ".asciidoc",
+  ".sh", ".bash", ".zsh", ".bat", ".cmd", ".ps1",
   ".sql", ".prisma", ".graphql", ".gql",
-
-  // Other text files
-  ".csv", ".tsv", ".log",
-  ".patch", ".diff", ".orig", ".bak",
+  ".csv", ".tsv", ".log", ".patch", ".diff", ".orig", ".bak",
 ];
 
 const VIEWABLE_FILENAMES = [
-  "LICENSE",
-  "LICENSE-APACHE",
-  "LICENSE-MIT",
-  "LICENSE.md",
-  "COPYING",
-  "COPYING.LESSER",
-  "NOTICE",
-  "AUTHORS",
-  "CONTRIBUTORS",
-  "CHANGELOG",
-  "CONTRIBUTING",
-  "SECURITY",
-  "CODE_OF_CONDUCT",
-  "PATENTS",
-  "Makefile",
-  "Dockerfile",
-  "Procfile",
-  "Gemfile",
-  "Rakefile",
-  "Justfile",
-  "Cargo.lock",
-  "Cargo.toml",
-  "go.mod",
-  "go.sum",
-  "requirements",
-  "requirements.txt",
-  ".gitignore",
-  ".gitattributes",
-  ".gitmodules",
-  ".editorconfig",
-  ".prettierrc",
-  ".npmrc",
-  ".nvmrc",
-  ".vercelignore",
-  ".dockerignore",
-  ".env.example",
-  "Cargo.toml",
-  "Cargo.lock",
-  "Gemfile.lock",
+  "LICENSE", "LICENSE-APACHE", "LICENSE-MIT", "LICENSE.md",
+  "COPYING", "COPYING.LESSER", "NOTICE", "AUTHORS",
+  "CONTRIBUTORS", "CHANGELOG", "CONTRIBUTING", "SECURITY",
+  "CODE_OF_CONDUCT", "PATENTS", "Makefile", "Dockerfile",
+  "Procfile", "Gemfile", "Rakefile", "Justfile",
+  "Cargo.lock", "Cargo.toml", "go.mod", "go.sum",
+  "requirements", "requirements.txt", ".gitignore",
+  ".gitattributes", ".gitmodules", ".editorconfig",
+  ".prettierrc", ".npmrc", ".nvmrc", ".vercelignore",
+  ".dockerignore", ".env.example", "Gemfile.lock",
 ];
 
 const DEMO_TREE: RepositoryTreeEntry[] = [
@@ -230,9 +182,7 @@ export default function Home() {
   "src/components/Navbar.tsx": `export default function Navbar() {
   return (
     <nav className="flex items-center justify-between p-4">
-      <span className="font-semibold">
-        RepoLens
-      </span>
+      <span className="font-semibold">RepoLens</span>
 
       <div className="flex gap-4">
         <a href="/">Home</a>
@@ -259,12 +209,8 @@ function isViewableFile(path: string) {
   const filename = path.split("/").pop()?.toLowerCase() ?? "";
 
   return (
-    VIEWABLE_FILENAMES.some(
-      (name) => name.toLowerCase() === filename
-    ) ||
-    VIEWABLE_EXTENSIONS.some((extension) =>
-      filename.endsWith(extension)
-    )
+    VIEWABLE_FILENAMES.some((name) => name.toLowerCase() === filename) ||
+    VIEWABLE_EXTENSIONS.some((extension) => filename.endsWith(extension))
   );
 }
 
@@ -278,7 +224,7 @@ function getFileIcon(path: string) {
   if (
     [
       ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs",
-      ".py", ".go", ".java", ".rs",
+      ".py", ".go", ".java", ".rs", ".c", ".cpp",
     ].some((ext) => filename.endsWith(ext))
   ) {
     return { Icon: FileCode2, color: "text-blue-400" };
@@ -299,12 +245,6 @@ function getFileIcon(path: string) {
   return { Icon: File, color: "text-[#687589]" };
 }
 
-type SyntaxToken = {
-  content: string;
-  color?: string;
-  fontStyle?: number;
-};
-
 let highlighterPromise:
   | ReturnType<typeof import("shiki").createHighlighter>
   | null = null;
@@ -316,29 +256,10 @@ async function getHighlighter() {
     highlighterPromise = createHighlighter({
       themes: ["github-dark"],
       langs: [
-        "javascript",
-        "typescript",
-        "python",
-        "go",
-        "java",
-        "rust",
-        "json",
-        "jsonc",
-        "markdown",
-        "css",
-        "scss",
-        "html",
-        "xml",
-        "yaml",
-        "toml",
-        "ini",
-        "bash",
-        "sql",
-        "graphql",
-        "prisma",
-        "docker",
-        "make",
-        "text",
+        "javascript", "typescript", "python", "go", "java", "rust",
+        "json", "jsonc", "markdown", "css", "scss", "html", "xml",
+        "yaml", "toml", "ini", "bash", "sql", "graphql", "prisma",
+        "docker", "make", "text",
       ],
     });
   }
@@ -468,7 +389,6 @@ export default function FileExplorer({
     };
 
     sortTree(root.children ?? []);
-
     return root;
   }, [treeEntries, projectName]);
 
@@ -480,9 +400,7 @@ export default function FileExplorer({
     const filterNodes = (nodes: TreeNode[]): TreeNode[] => {
       return nodes.reduce<TreeNode[]>((result, node) => {
         if (node.type === "file") {
-          if (node.path.toLowerCase().includes(query)) {
-            result.push(node);
-          }
+          if (node.path.toLowerCase().includes(query)) result.push(node);
           return result;
         }
 
@@ -521,19 +439,14 @@ export default function FileExplorer({
           theme: "github-dark",
         });
 
-        if (!cancelled) {
-          setHighlightedLines(result.tokens);
-        }
+        if (!cancelled) setHighlightedLines(result.tokens);
       } catch (error) {
         console.error("Syntax highlighting error:", error);
-
-        if (!cancelled) {
-          setHighlightedLines(null);
-        }
+        if (!cancelled) setHighlightedLines(null);
       }
     }
 
-    highlightCode();
+    void highlightCode();
 
     return () => {
       cancelled = true;
@@ -580,7 +493,6 @@ export default function FileExplorer({
             : tab
         )
       );
-
       return;
     }
 
@@ -689,7 +601,7 @@ export default function FileExplorer({
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1500);
     } catch {
-      // Clipboard erişimi başarısız olduğunda sessiz kal.
+      // Clipboard access may be unavailable.
     }
   }
 
@@ -714,11 +626,7 @@ export default function FileExplorer({
                 <ChevronRight size={13} className="shrink-0 text-[#687589]" />
               )}
 
-              <FolderIcon
-                size={14}
-                className="shrink-0 text-[#8ba5ff]"
-              />
-
+              <FolderIcon size={14} className="shrink-0 text-[#8ba5ff]" />
               <span className="truncate">{node.name}</span>
             </button>
 
@@ -738,7 +646,7 @@ export default function FileExplorer({
           key={node.path}
           onClick={() => {
             if (viewable && node.sha) {
-              openFile({
+              void openFile({
                 path: node.path,
                 sha: node.sha,
                 size: node.size ?? 0,
@@ -768,10 +676,7 @@ export default function FileExplorer({
           <span className="truncate">{node.name}</span>
 
           {!viewable && (
-            <EyeOff
-              size={11}
-              className="ml-auto shrink-0 opacity-40"
-            />
+            <EyeOff size={11} className="ml-auto shrink-0 opacity-40" />
           )}
         </button>
       );
@@ -796,7 +701,7 @@ export default function FileExplorer({
   }, [treeEntries]);
 
   return (
-    <div className="overflow-hidden rounded-xl border border-[#283241] bg-[#10141c] shadow-[0_12px_40px_rgba(0,0,0,0.16)]">
+    <div className="w-full overflow-hidden rounded-xl border border-[#283241] bg-[#10141c] shadow-[0_12px_40px_rgba(0,0,0,0.16)]">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#283241] bg-[#171d28] px-5 py-4">
         <div className="flex min-w-0 items-center gap-3">
@@ -839,11 +744,11 @@ export default function FileExplorer({
       </div>
 
       {/* Explorer body */}
-      <div className="flex min-h-[620px]">
+      <div className="flex h-[min(760px,75vh)] min-h-[560px] w-full min-w-0">
         {/* Sidebar */}
         {sidebarOpen && (
-          <aside className="flex w-[250px] shrink-0 flex-col border-r border-[#283241] bg-[#131923] sm:w-[280px]">
-            <div className="flex h-11 items-center justify-between border-b border-[#283241] px-3">
+          <aside className="flex h-full w-[250px] shrink-0 flex-col overflow-hidden border-r border-[#283241] bg-[#131923] sm:w-[280px]">
+            <div className="flex h-11 shrink-0 items-center justify-between border-b border-[#283241] px-3">
               <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#8994a7]">
                 Explorer
               </span>
@@ -857,7 +762,7 @@ export default function FileExplorer({
               </button>
             </div>
 
-            <div className="border-b border-[#283241] p-3">
+            <div className="shrink-0 border-b border-[#283241] p-3">
               <div className="flex h-9 items-center gap-2 rounded-lg border border-[#283241] bg-[#10141c] px-3 transition focus-within:border-[#7595f5]/60">
                 <Search size={14} className="shrink-0 text-[#687589]" />
 
@@ -879,7 +784,7 @@ export default function FileExplorer({
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto px-2 py-3">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-3">
               <div className="mb-2 flex items-center justify-between px-2">
                 <span className="text-[10px] font-semibold uppercase tracking-wider text-[#687589]">
                   {projectName}
@@ -899,7 +804,7 @@ export default function FileExplorer({
               )}
             </div>
 
-            <div className="border-t border-[#283241] px-3 py-3">
+            <div className="shrink-0 border-t border-[#283241] px-3 py-3">
               <div className="flex items-center gap-2 text-[10px] text-[#687589]">
                 <span className="size-1.5 rounded-full bg-[#48b99a]" />
                 {demo ? "Demo preview" : "Repository loaded"}
@@ -909,7 +814,7 @@ export default function FileExplorer({
         )}
 
         {/* Main editor */}
-        <section className="flex min-w-0 flex-1 flex-col bg-[#10141c]">
+        <section className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[#10141c]">
           {/* Editor toolbar */}
           <div className="flex h-11 shrink-0 items-center justify-between border-b border-[#283241] bg-[#131923] px-3">
             <div className="flex min-w-0 items-center gap-2">
@@ -946,7 +851,7 @@ export default function FileExplorer({
 
           {/* Tabs */}
           {tabs.length > 0 && (
-            <div className="flex h-10 shrink-0 overflow-x-auto border-b border-[#283241] bg-[#131923]">
+            <div className="flex h-10 shrink-0 overflow-x-auto overflow-y-hidden border-b border-[#283241] bg-[#131923]">
               {tabs.map((tab) => {
                 const { Icon, color } = getFileIcon(tab.path);
                 const active = activePath === tab.path;
@@ -964,10 +869,7 @@ export default function FileExplorer({
                       onClick={() => setActivePath(tab.path)}
                       className="flex min-w-0 items-center gap-2"
                     >
-                      <Icon
-                        size={13}
-                        className={`shrink-0 ${color}`}
-                      />
+                      <Icon size={13} className={`shrink-0 ${color}`} />
                       <span
                         className={`truncate text-[11px] ${
                           active ? "text-[#edf1f7]" : "text-[#8994a7]"
@@ -990,11 +892,11 @@ export default function FileExplorer({
             </div>
           )}
 
-          {/* Content */}
-          <div className="min-h-[520px] flex-1 overflow-hidden">
+          {/* Editor content: this area owns scrolling */}
+          <div className="relative min-h-0 flex-1 overflow-hidden">
             {!activeTab ? (
-              <div className="flex min-h-[520px] flex-col items-center justify-center px-6 text-center">
-                <div className="mb-5 flex size-16 items-center justify-center rounded-2xl border border-[#344052] bg-[#171d28] text-[#7595f5]">
+              <div className="flex h-full min-h-0 flex-col items-center justify-center overflow-auto px-6 text-center">
+                <div className="mb-5 flex size-16 shrink-0 items-center justify-center rounded-2xl border border-[#344052] bg-[#171d28] text-[#7595f5]">
                   <Files size={28} strokeWidth={1.5} />
                 </div>
 
@@ -1021,12 +923,12 @@ export default function FileExplorer({
                 </div>
               </div>
             ) : activeTab.loading ? (
-              <div className="flex min-h-[520px] items-center justify-center gap-3 text-xs text-[#8994a7]">
+              <div className="flex h-full min-h-0 items-center justify-center gap-3 text-xs text-[#8994a7]">
                 <Loader2 size={17} className="animate-spin text-[#8ba5ff]" />
                 Loading {activeTab.path.split("/").pop()}...
               </div>
             ) : activeTab.error ? (
-              <div className="flex min-h-[520px] flex-col items-center justify-center gap-3 px-6 text-center">
+              <div className="flex h-full min-h-0 flex-col items-center justify-center gap-3 overflow-auto px-6 text-center">
                 <AlertCircle size={25} className="text-[#e17887]" />
                 <p className="text-xs text-[#e17887]">
                   {activeTab.error}
@@ -1039,13 +941,13 @@ export default function FileExplorer({
                 </button>
               </div>
             ) : (
-              <div className="h-full max-h-[620px] overflow-auto">
-                <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[#283241] bg-[#10141c]/95 px-4 py-2 backdrop-blur">
-                  <span className="text-[10px] text-[#687589]">
+              <div className="h-full min-h-0 w-full overflow-auto overscroll-contain">
+                <div className="sticky top-0 z-10 flex min-w-max items-center justify-between gap-8 border-b border-[#283241] bg-[#10141c]/95 px-4 py-2 backdrop-blur">
+                  <span className="truncate text-[10px] text-[#687589]">
                     {activeTab.path}
                   </span>
 
-                  <span className="text-[10px] tabular-nums text-[#687589]">
+                  <span className="shrink-0 text-[10px] tabular-nums text-[#687589]">
                     {activeTab.content.split("\n").length} lines ·{" "}
                     {formatSize(activeTab.size)}
                   </span>
@@ -1058,9 +960,9 @@ export default function FileExplorer({
                     return (
                       <div
                         key={index}
-                        className="flex min-h-[23px] hover:bg-[#171d28]"
+                        className="flex min-h-[23px] w-max min-w-full hover:bg-[#171d28]"
                       >
-                        <span className="sticky left-0 z-[1] w-14 shrink-0 select-none border-r border-[#283241] bg-[#10141c] pr-4 text-right text-[10px] text-[#526078]">
+                        <span className="sticky left-0 z-[1] flex w-14 shrink-0 select-none items-start justify-end border-r border-[#283241] bg-[#10141c] pr-4 text-[10px] leading-[23px] text-[#526078]">
                           {index + 1}
                         </span>
 
@@ -1100,25 +1002,27 @@ export default function FileExplorer({
             )}
           </div>
 
-          {/* Status bar */}
-          <div className="flex min-h-7 shrink-0 flex-wrap items-center justify-between gap-2 border-t border-[#283241] bg-[#131923] px-3 py-1.5">
-            <div className="flex items-center gap-3 text-[10px] text-[#687589]">
-              <span className="flex items-center gap-1.5">
+          {/* Fixed editor status bar */}
+          <div className="flex h-8 shrink-0 items-center justify-between gap-3 border-t border-[#283241] bg-[#131923] px-3">
+            <div className="flex min-w-0 items-center gap-3 overflow-hidden text-[10px] text-[#687589]">
+              <span className="flex shrink-0 items-center gap-1.5">
                 <span className="size-1.5 rounded-full bg-[#48b99a]" />
                 RepoLens
               </span>
 
               {activeTab && (
                 <>
-                  <span>{activeTab.path.split(".").pop()?.toUpperCase()}</span>
-                  <span>
+                  <span className="shrink-0">
+                    {activeTab.path.split(".").pop()?.toUpperCase()}
+                  </span>
+                  <span className="shrink-0">
                     {activeTab.content.split("\n").length} lines
                   </span>
                 </>
               )}
             </div>
 
-            <span className="text-[10px] text-[#526078]">
+            <span className="shrink-0 text-[10px] text-[#526078]">
               {tabs.length} open {tabs.length === 1 ? "tab" : "tabs"}
             </span>
           </div>
