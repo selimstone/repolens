@@ -8,7 +8,7 @@ export type PolyglotFileInput = {
   content: string;
 };
 
-type SupportedLanguage = "python" | "java" | "go";
+type SupportedLanguage = "python" | "java" | "go" | "rust";
 
 type SyntaxNode = {
   type: string;
@@ -19,10 +19,9 @@ type SyntaxNode = {
     column: number;
   };
   child(index: number): SyntaxNode | null;
-  isError: (() => boolean) | boolean;
-  isMissing: (() => boolean) | boolean;
+  isError?: (() => boolean) | boolean;
+  isMissing?: (() => boolean) | boolean;
 };
-
 type SyntaxError = {
   message: string;
   line: number;
@@ -33,6 +32,7 @@ const LANGUAGE_EXTENSIONS: Record<string, SupportedLanguage> = {
   ".py": "python",
   ".java": "java",
   ".go": "go",
+  ".rs": "rust",
 };
 
 const COMPLEXITY_TYPES = new Set([
@@ -50,6 +50,11 @@ const COMPLEXITY_TYPES = new Set([
   "select_statement",
   "do_statement",
   "enhanced_for_statement",
+  "if_expression",
+  "for_expression",
+  "while_expression",
+  "loop_expression",
+  "match_arm",
 ]);
 
 let initialization: Promise<void> | null = null;
@@ -71,11 +76,16 @@ function getExtension(filePath: string): string {
 }
 
 function getNodeFlag(
-  flag: (() => boolean) | boolean
+  flag: (() => boolean) | boolean | undefined
 ): boolean {
-  return typeof flag === "function" ? flag() : flag;
+  try {
+    return typeof flag === "function"
+      ? flag()
+      : flag === true;
+  } catch {
+    return false;
+  }
 }
-
 /**
  * Load grammar files directly from node_modules.
  * This avoids Turbopack rewriting getWasmPath() to
@@ -197,7 +207,56 @@ function extractPythonImports(
     }
   }
 }
+function extractRustImports(
+  content: string,
+  imports: Set<string>
+) {
+  const statements = content.match(
+    /\b(?:use|mod)\s+[^;]+;/g
+  ) ?? [];
 
+  for (const statement of statements) {
+    const modMatch = statement.match(
+      /^\s*mod\s+([a-zA-Z_][\w]*)\s*;/
+    );
+
+    if (modMatch) {
+      imports.add(`mod:${modMatch[1]}`);
+      continue;
+    }
+
+    const useMatch = statement.match(
+      /^\s*use\s+(.+?)\s*;/
+    );
+
+    if (!useMatch) continue;
+
+    let value = useMatch[1]
+      .replace(/\s+as\s+\w+/g, "")
+      .trim();
+
+    // use crate::{foo, bar}
+    const groupMatch = value.match(
+      /^(.*)::\{([\s\S]*)\}$/
+    );
+
+    if (groupMatch) {
+      const prefix = groupMatch[1];
+      const members = groupMatch[2]
+        .split(",")
+        .map((item) => item.trim())
+        .filter(Boolean);
+
+      for (const member of members) {
+        imports.add(`${prefix}::${member}`);
+      }
+
+      continue;
+    }
+
+    imports.add(value);
+  }
+}
 /* -------------------------------- */
 /* Import extraction                 */
 /* -------------------------------- */
@@ -220,6 +279,17 @@ function extractImports(
       )
     ) {
       extractPythonImports(content, imports);
+    }
+
+    // Rust
+    if (
+      language === "rust" &&
+      (
+        node.type === "use_declaration" ||
+        node.type === "mod_item"
+      )
+    ) {
+      extractRustImports(content, imports);
     }
 
     // Java
@@ -417,18 +487,22 @@ export async function analyzePolyglotFiles(
 
           const parseErrors = collectSyntaxErrors(rootNode);
 
-          const functions = countNodes(rootNode, [
-            "function_definition",
-            "function_declaration",
-            "method_declaration",
-            "method_definition",
-          ]);
+const functions = countNodes(rootNode, [
+  "function_definition",
+  "function_declaration",
+  "method_declaration",
+  "method_definition",
+  "function_item",
+]);
 
-          const classes = countNodes(rootNode, [
-            "class_definition",
-            "class_declaration",
-            "struct_type",
-          ]);
+const classes = countNodes(rootNode, [
+  "class_definition",
+  "class_declaration",
+  "struct_type",
+  "struct_item",
+  "enum_item",
+  "trait_item",
+]);
 
           const imports = extractImports(
             rootNode,

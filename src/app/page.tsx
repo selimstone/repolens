@@ -61,10 +61,14 @@ type Repository = {
 
 type ActivityEntry = {
   id: string;
+  type: string;
   repository: string;
-  analyzedAt: string;
-  totalFiles: number;
-  totalComponents: number;
+  title: string;
+  description: string;
+  url: string | null;
+  createdAt: string;
+  totalFiles?: number;
+  totalComponents?: number;
 };
 
 type AnalysisResult = {
@@ -304,6 +308,8 @@ useEffect(() => {
   const [developerOpen, setDeveloperOpen] = useState(false);
   const [loadingRepos, setLoadingRepos] = useState(true);
   const [recentActivity, setRecentActivity] = useState<ActivityEntry[]>([]);
+  const [activityLoading, setActivityLoading] = useState(true);
+const [activityError, setActivityError] = useState("");
   const [repoError, setRepoError] = useState("");
   const [fileNavigationRequest, setFileNavigationRequest] =
   useState<{
@@ -316,6 +322,62 @@ useEffect(() => {
   const [analysisError, setAnalysisError] = useState("");
 const [searchOpen, setSearchOpen] = useState(false);
 const [searchQuery, setSearchQuery] = useState("");
+useEffect(() => {
+  let mounted = true;
+
+  async function loadRecentActivity() {
+    try {
+      setActivityError("");
+
+      const response = await fetch("/api/github/activity", {
+        cache: "no-store",
+      });
+
+      const data = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(
+          data.error || "GitHub etkinlikleri yüklenemedi."
+        );
+      }
+
+      if (mounted) {
+        setRecentActivity((current) => {
+          const localActivities = current.filter(
+            (item) => item.type === "Analysis"
+          );
+
+          const githubActivities = (data.activities ?? []).filter(
+            (item: ActivityEntry) =>
+              !localActivities.some(
+                (localItem) => localItem.id === item.id
+              )
+          );
+
+          return [...localActivities, ...githubActivities].slice(0, 20);
+        });
+      }
+    } catch (error) {
+      if (mounted) {
+        setActivityError(
+          error instanceof Error
+            ? error.message
+            : "GitHub etkinlikleri yüklenemedi."
+        );
+      }
+    } finally {
+      if (mounted) {
+        setActivityLoading(false);
+      }
+    }
+  }
+
+  void loadRecentActivity();
+
+  return () => {
+    mounted = false;
+  };
+}, []);
   useEffect(() => {
     async function loadRepositories() {
       try {
@@ -486,13 +548,17 @@ setAnalysisResult(data);
 setRecentActivity((current) => [
   {
     id: `${data.repository}-${data.analyzedAt}`,
+    type: "Analysis",
     repository: data.repository,
-    analyzedAt: data.analyzedAt,
+    title: "Repository analysis completed",
+    description: "Local repository analysis",
+    url: null,
+    createdAt: data.analyzedAt,
     totalFiles: data.summary.totalFiles,
     totalComponents: data.summary.totalComponents,
   },
   ...current,
-].slice(0, 5));
+].slice(0, 20));
     } catch (error) {
       setAnalysisError(
         error instanceof Error
@@ -1398,20 +1464,26 @@ will appear here after repository analysis.
 </section>
 
 
+
 {/* Recent Activity */}
 <section className="rounded-xl border border-[#283241] bg-[#171d28] p-6">
   <div className="flex items-center justify-between">
     <div>
       <h3 className="font-semibold">Recent Activity</h3>
       <p className="mt-1 text-xs text-[#8994a7]">
-        Latest workspace events
+        Latest GitHub and workspace events
       </p>
     </div>
 
     <Activity size={19} className="text-[#8994a7]" />
   </div>
 
-  {recentActivity.length > 0 ? (
+  {activityLoading ? (
+    <div className="mt-6 flex items-center justify-center gap-3 py-10 text-sm text-[#8994a7]">
+      <div className="h-4 w-4 animate-spin rounded-full border-2 border-[#7595f5] border-t-transparent" />
+      Loading recent activity...
+    </div>
+  ) : recentActivity.length > 0 ? (
     <div className="mt-6 divide-y divide-[#283241]">
       {recentActivity.map((item) => (
         <div
@@ -1419,26 +1491,52 @@ will appear here after repository analysis.
           className="flex flex-col justify-between gap-3 py-4 sm:flex-row sm:items-center"
         >
           <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#48b99a]/10 text-[#48b99a]">
-              <Code2 size={18} />
+            <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${
+              item.type === "Analysis"
+                ? "bg-[#48b99a]/10 text-[#48b99a]"
+                : "bg-[#7595f5]/10 text-[#7595f5]"
+            }`}>
+              {item.type === "Analysis" ? (
+                <Code2 size={18} />
+              ) : (
+                <Activity size={18} />
+              )}
             </div>
 
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-white">
-                {item.repository}
+                {item.title}
               </p>
 
-              <p className="mt-1 text-xs text-[#8994a7]">
-                Repository analysis completed
+              <p className="mt-1 truncate text-xs text-[#8994a7]">
+                {item.repository}
+                {item.description ? ` · ${item.description}` : ""}
               </p>
+
+              {item.url && (
+                <a
+                  href={item.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-2 inline-flex items-center gap-1 text-xs text-[#8ba5ff] transition hover:text-white"
+                >
+                  View on GitHub
+                  <ArrowUpRight size={13} />
+                </a>
+              )}
             </div>
           </div>
 
-          <div className="flex items-center gap-4 pl-[52px] text-xs text-[#8994a7] sm:pl-0">
-            <span>{item.totalFiles} files</span>
-            <span>{item.totalComponents} components</span>
+          <div className="flex flex-wrap items-center gap-3 pl-[52px] text-xs text-[#8994a7] sm:pl-0">
+            {item.type === "Analysis" && (
+              <>
+                <span>{item.totalFiles} files</span>
+                <span>{item.totalComponents} components</span>
+              </>
+            )}
+
             <span className="text-[#687589]">
-              {new Date(item.analyzedAt).toLocaleString("en-US", {
+              {new Date(item.createdAt).toLocaleString("en-US", {
                 dateStyle: "medium",
                 timeStyle: "short",
               })}
@@ -1456,11 +1554,14 @@ will appear here after repository analysis.
       <p className="text-sm font-medium">No activity yet</p>
 
       <p className="mt-1 text-xs text-[#8994a7]">
-        Your repository analysis history will appear here.
+        {activityError
+          ? activityError
+          : "Your GitHub and repository analysis activity will appear here."}
       </p>
     </div>
   )}
 </section>
+
 
 
           <footer className="flex flex-col justify-between gap-2 border-t border-[#283241] pt-5 text-xs text-[#687589] sm:flex-row">

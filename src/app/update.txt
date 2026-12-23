@@ -1,22 +1,11 @@
-Bir de hatırlatayım: Daha önce konuştuğumuz planda GitHub depolarını listeleme, depo seçimi ve seçilen depoyu Supabase'e kaydetme vardı.
-File Explorer dosyalarını açmıyor okumuyor py go java ya uygun hale getilirlmesi gerek 
-Architecture Explorer py go java ya uygun hale getilirlmesi gerek 
-Code Health py go java ya uygun hale getilirlmesi gerek 
-Visual Impact Map Architecture Explorer'deki gibi daha güzel bir animasyona sahip olmalı
+RepoLens – Güncel Geliştirme Listesi
+Recent Activity kısmını aktif hale getireceğiz verileri github üzerinden çekeceğiz
+Rs dil desteği yok bu yüzden dosyaları analiz etmiyor bunları da ekleyip repolensi tekrar yayınlayacağız
 
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-white">
-                      {developerProfile.name}
-                    </p>
-                    <p className="mt-1 truncate text-xs text-[#8994a7]">
-                      {developerProfile.email || "Email unavailable"}
-                    </p>
-                    <div className="mt-2 flex items-center gap-1.5">
-                      <span className="h-1.5 w-1.5 rounded-full bg-[#48b99a]" />
-                      <span className="text-[11px] text-[#48b99a]">
-                        Connected
-                      </span>
-                    </div>
-                  </div>
+MeshSync 
+https://docs.rs/ Sayfalarını düzenlemek kullanım klavuzunu tekrar aktarmak.
+Güvenlik açıklarını kontrol ettikten sonra son bir kez bütün readm.me dosyalarını güncelleyip push yapmak
 
-                  Üstteki kısım bağlandıktan sonraki kısım ve daha güzel olabilir
+- cv 
+meshsync projesini eklemek 
+

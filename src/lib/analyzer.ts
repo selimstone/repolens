@@ -15,6 +15,7 @@ type PathMapping = {
 type AnalyzedFile = {
   path: string;
   language:
+    | "rust"
     | "javascript"
     | "typescript"
     | "jsx"
@@ -315,6 +316,71 @@ function resolveGoImport(
   );
 }
 
+function resolveRustImport(
+  importer: string,
+  specifier: string,
+  filePaths: Set<string>
+): string[] {
+  const normalizedImporter = normalizePath(importer);
+  const importerParts = normalizedImporter.split("/");
+  const fileName = importerParts.pop() ?? "";
+
+  let baseParts = importerParts;
+
+  // src/foo.rs içinden super::bar,
+  // src/foo/mod.rs içinden super::bar
+  if (fileName !== "mod.rs") {
+    baseParts = baseParts.slice(0, -1);
+  }
+
+  let modulePath: string[] = [];
+
+  if (specifier.startsWith("crate::")) {
+    const crateRoot = [...baseParts];
+
+    // src/main.rs, src/lib.rs veya src/mod.rs
+    // crate kökü olarak src dizinini kullanır.
+    modulePath = [
+      ...crateRoot,
+      ...specifier.slice("crate::".length).split("::"),
+    ];
+  } else if (specifier.startsWith("self::")) {
+    modulePath = [
+      ...baseParts,
+      ...specifier.slice("self::".length).split("::"),
+    ];
+  } else if (specifier.startsWith("super::")) {
+    const parentParts = [...baseParts];
+    parentParts.pop();
+
+    modulePath = [
+      ...parentParts,
+      ...specifier.slice("super::".length).split("::"),
+    ];
+  } else if (specifier.startsWith("mod:")) {
+    modulePath = [
+      ...baseParts,
+      specifier.slice(4),
+    ];
+  } else {
+    // Dış crate veya standart kütüphane.
+    return [];
+  }
+
+  const normalizedModule = normalizePath(
+    modulePath.filter(Boolean).join("/")
+  );
+
+  const candidates = [
+    `${normalizedModule}.rs`,
+    `${normalizedModule}/mod.rs`,
+  ];
+
+  return candidates.filter((candidate) =>
+    filePaths.has(candidate)
+  );
+}
+
 function getGoModulePath(files: SourceFileInput[]): string {
   const goMod = files.find(
     (file) => file.path.toLowerCase() === "go.mod"
@@ -342,6 +408,13 @@ function resolvePolyglotImport(
 
     case "go":
       return resolveGoImport(specifier, goModulePath, filePaths);
+
+    case "rust":
+  return resolveRustImport(
+    file.path,
+    specifier,
+    filePaths
+  );
 
     default:
       return [];
@@ -469,6 +542,16 @@ function getEntryPoints(files: SourceFileInput[]): string[] {
         return hasMainPackage && hasMainFunction;
       }
 
+      // Rust
+if (path.endsWith(".rs")) {
+  const isCargoEntry =
+    /(^|\/)(main|lib)\.rs$/.test(path);
+
+  const hasMainFunction =
+    /\bfn\s+main\s*\(/.test(file.content);
+
+  return isCargoEntry || hasMainFunction;
+}
       return false;
     })
     .map((file) => file.path);
@@ -511,6 +594,8 @@ function findUnusedFiles(
         return "java";
       case "go":
         return "go";
+      case "rs":
+        return "rust";
       default:
         return "unknown";
     }
@@ -591,9 +676,9 @@ export async function analyzeRepository(
     /\.(js|jsx|ts|tsx)$/i.test(file.path)
   );
 
-  const polyglotFiles = normalizedFiles.filter((file) =>
-    /\.(py|java|go)$/i.test(file.path)
-  );
+const polyglotFiles = normalizedFiles.filter((file) =>
+  /\.(py|java|go|rs)$/i.test(file.path)
+);
 
   const filePaths = new Set(
     normalizedFiles.map((file) => file.path)
@@ -811,10 +896,11 @@ export async function analyzeRepository(
 
 for (const file of analyzedFiles) {
   for (const specifier of file.imports) {
-    const isPolyglot =
-      file.language === "python" ||
-      file.language === "java" ||
-      file.language === "go";
+const isPolyglot =
+  file.language === "python" ||
+  file.language === "java" ||
+  file.language === "go" ||
+  file.language === "rust";
 
     if (isPolyglot) {
       const resolvedPaths = resolvePolyglotImport(

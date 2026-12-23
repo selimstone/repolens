@@ -11,6 +11,7 @@ const EXTENSIONS = [
   ".py",
   ".java",
   ".go",
+  ".rs",
 ];
 
 const MAX_FILES = 200;
