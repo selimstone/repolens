@@ -1,49 +1,89 @@
+
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 
 const MAX_FILE_SIZE = 500 * 1024;
 
 const SUPPORTED_EXTENSIONS = [
+  // JavaScript / TypeScript
   ".js", ".jsx", ".ts", ".tsx",
-  ".mjs", ".cjs",
-  ".py", ".go", ".java",
-  ".json", ".jsonc",
-  ".md", ".mdx",
-  ".txt", ".text",
-  ".css", ".scss", ".sass",
-  ".html", ".htm",
-  ".xml", ".svg",
-  ".yml", ".yaml",
-  ".toml", ".ini",
-  ".sh", ".bash",
-  ".sql",
-  ".prisma",
-  ".graphql", ".gql",
-  ".env.example",
-  ".gitignore",
-  ".gitattributes",
-  ".editorconfig",
-  ".prettierrc",
-  ".npmrc",
-  ".nvmrc",
-  ".vercelignore",
-  ".dockerignore",
-  ".gitmodules",
+  ".mjs", ".cjs", ".mts", ".cts",
+
+  // Programming languages
+  ".rs", ".py", ".go", ".java",
+  ".c", ".h", ".cpp", ".cc", ".hpp",
+  ".cs", ".php", ".rb", ".swift",
+  ".kt", ".kts", ".scala", ".lua",
+  ".dart", ".ex", ".exs", ".erl",
+  ".hs", ".ml", ".mli", ".clj",
+
+  // Configuration
+  ".json", ".jsonc", ".json5",
+  ".yml", ".yaml", ".toml",
+  ".ini", ".cfg", ".conf",
+  ".properties", ".xml",
+  ".env", ".env.example",
   ".lock",
+
+  // Documentation
+  ".md", ".mdx", ".txt", ".text",
+  ".rst", ".adoc", ".asciidoc",
+  ".csv", ".tsv", ".log",
+
+  // Web
+  ".css", ".scss", ".sass",
+  ".less", ".html", ".htm", ".svg",
+
+  // Scripts
+  ".sh", ".bash", ".zsh",
+  ".bat", ".cmd", ".ps1",
+
+  // Database and API
+  ".sql", ".prisma", ".graphql", ".gql",
+
+  // Backup and patches
+  ".patch", ".diff", ".orig", ".bak",
+
+  // Tool configuration
+  ".gitignore", ".gitattributes",
+  ".editorconfig", ".prettierrc",
+  ".npmrc", ".nvmrc",
+  ".vercelignore", ".dockerignore",
+  ".gitmodules",
 ];
 
 const SUPPORTED_FILENAMES = [
   "LICENSE",
-  "Dockerfile",
+  "LICENSE-APACHE",
+  "LICENSE-MIT",
+  "LICENSE.md",
+  "COPYING",
+  "COPYING.LESSER",
+  "NOTICE",
+  "AUTHORS",
+  "CONTRIBUTORS",
+  "CHANGELOG",
+  "CONTRIBUTING",
+  "SECURITY",
+  "CODE_OF_CONDUCT",
+  "PATENTS",
   "Makefile",
+  "Dockerfile",
   "Procfile",
-  "Justfile",
   "Gemfile",
   "Rakefile",
+  "Justfile",
+  "Cargo.lock",
+  "Cargo.toml",
+  "go.mod",
+  "go.sum",
+  "Gemfile.lock",
+  "requirements",
+  "requirements.txt",
 ];
 
-function isSupportedTextFile(path: string) {
-  const filename = path.split("/").pop()?.toLowerCase() ?? "";
+function isSupportedFile(filePath: string): boolean {
+  const filename = filePath.split("/").pop()?.toLowerCase() ?? "";
 
   return (
     SUPPORTED_FILENAMES.some(
@@ -78,7 +118,9 @@ export async function GET(request: Request) {
 
     if (!githubToken) {
       return NextResponse.json(
-        { error: "GitHub access token not found. Please reconnect GitHub." },
+        {
+          error: "GitHub access token not found. Please reconnect GitHub.",
+        },
         { status: 401 }
       );
     }
@@ -97,14 +139,19 @@ export async function GET(request: Request) {
       );
     }
 
+    const username = user.user_metadata?.user_name;
+
     if (
-      owner !== user.user_metadata?.user_name ||
+      !username ||
+      owner !== username ||
       !/^[a-zA-Z0-9_.-]+$/.test(owner) ||
       !/^[a-zA-Z0-9_.-]+$/.test(repo) ||
       !/^[a-f0-9]{40}$/i.test(sha) ||
       path.startsWith("/") ||
+      path.includes("\\") ||
+      path.includes("\0") ||
       path.split("/").some((part) => part === "..") ||
-      !isSupportedTextFile(path)
+      !isSupportedFile(path)
     ) {
       return NextResponse.json(
         { error: "Invalid file request or unsupported file type." },
@@ -112,7 +159,9 @@ export async function GET(request: Request) {
       );
     }
 
-    const apiUrl = `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/blobs/${sha}`;
+    const apiUrl =
+      `https://api.github.com/repos/${encodeURIComponent(owner)}` +
+      `/${encodeURIComponent(repo)}/git/blobs/${encodeURIComponent(sha)}`;
 
     const response = await fetch(apiUrl, {
       headers: {
@@ -132,7 +181,7 @@ export async function GET(request: Request) {
 
     const blob = await response.json();
 
-    if (blob.size > MAX_FILE_SIZE) {
+    if (typeof blob.size !== "number" || blob.size > MAX_FILE_SIZE) {
       return NextResponse.json(
         { error: "File exceeds the 500 KB viewing limit." },
         { status: 413 }
@@ -146,12 +195,9 @@ export async function GET(request: Request) {
       );
     }
 
-const content = Buffer.from(
-  blob.content,
-  "base64"
-)
-  .toString("utf-8")
-  .replace(/^\uFEFF/, "");
+    const content = Buffer.from(blob.content, "base64")
+      .toString("utf-8")
+      .replace(/^\uFEFF/, "");
 
     return NextResponse.json({
       repository: `${owner}/${repo}`,

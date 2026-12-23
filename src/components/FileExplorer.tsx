@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
@@ -69,26 +70,86 @@ type OpenTab = {
 };
 
 const VIEWABLE_EXTENSIONS = [
-  ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs",
-  ".py", ".go", ".java",
-  ".json", ".jsonc", ".md", ".mdx", ".txt", ".text",
-  ".css", ".scss", ".sass", ".html", ".htm",
-  ".xml", ".svg", ".yml", ".yaml", ".toml", ".ini",
-  ".sh", ".bash", ".sql", ".prisma", ".graphql", ".gql",
-  ".env.example", ".gitignore", ".gitattributes",
-  ".editorconfig", ".prettierrc", ".npmrc", ".nvmrc",
-  ".vercelignore", ".dockerignore", ".gitmodules", ".lock",
+  // JavaScript / TypeScript
+  ".js", ".jsx", ".ts", ".tsx",
+  ".mjs", ".cjs", ".mts", ".cts",
+
+  // Programming languages
+  ".py", ".go", ".java", ".rs",
+  ".c", ".h", ".cpp", ".cc", ".hpp",
+  ".cs", ".php", ".rb", ".swift",
+  ".kt", ".kts", ".scala", ".lua",
+  ".dart", ".ex", ".exs",
+
+  // Web
+  ".css", ".scss", ".sass", ".less",
+  ".html", ".htm", ".xml", ".svg",
+
+  // Configuration
+  ".json", ".jsonc", ".json5",
+  ".yml", ".yaml", ".toml",
+  ".ini", ".cfg", ".conf",
+  ".properties", ".env.example",
+  ".lock",
+
+  // Documentation
+  ".md", ".mdx", ".txt", ".text",
+  ".rst", ".adoc", ".asciidoc",
+
+  // Scripts
+  ".sh", ".bash", ".zsh",
+  ".bat", ".cmd", ".ps1",
+
+  // Database and API
+  ".sql", ".prisma", ".graphql", ".gql",
+
+  // Other text files
+  ".csv", ".tsv", ".log",
+  ".patch", ".diff", ".orig", ".bak",
 ];
 
 const VIEWABLE_FILENAMES = [
   "LICENSE",
-  "Dockerfile",
+  "LICENSE-APACHE",
+  "LICENSE-MIT",
+  "LICENSE.md",
+  "COPYING",
+  "COPYING.LESSER",
+  "NOTICE",
+  "AUTHORS",
+  "CONTRIBUTORS",
+  "CHANGELOG",
+  "CONTRIBUTING",
+  "SECURITY",
+  "CODE_OF_CONDUCT",
+  "PATENTS",
   "Makefile",
+  "Dockerfile",
   "Procfile",
-  "Justfile",
   "Gemfile",
   "Rakefile",
+  "Justfile",
+  "Cargo.lock",
+  "Cargo.toml",
+  "go.mod",
+  "go.sum",
+  "requirements",
+  "requirements.txt",
+  ".gitignore",
+  ".gitattributes",
+  ".gitmodules",
+  ".editorconfig",
+  ".prettierrc",
+  ".npmrc",
+  ".nvmrc",
+  ".vercelignore",
+  ".dockerignore",
+  ".env.example",
+  "Cargo.toml",
+  "Cargo.lock",
+  "Gemfile.lock",
 ];
+
 const DEMO_TREE: RepositoryTreeEntry[] = [
   { path: "README.md", sha: "demo-1", size: 850 },
   { path: "package.json", sha: "demo-2", size: 620 },
@@ -214,14 +275,14 @@ function getFileIcon(path: string) {
     return { Icon: FileJson, color: "text-amber-400" };
   }
 
-if (
-  [
-    ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs",
-    ".py", ".go", ".java",
-  ].some((ext) => filename.endsWith(ext))
-) {
-  return { Icon: FileCode2, color: "text-blue-400" };
-}
+  if (
+    [
+      ".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs",
+      ".py", ".go", ".java", ".rs",
+    ].some((ext) => filename.endsWith(ext))
+  ) {
+    return { Icon: FileCode2, color: "text-blue-400" };
+  }
 
   if (
     [".md", ".mdx", ".txt", ".text", "license"].some((ext) =>
@@ -237,7 +298,8 @@ if (
 
   return { Icon: File, color: "text-[#687589]" };
 }
-  type SyntaxToken = {
+
+type SyntaxToken = {
   content: string;
   color?: string;
   fontStyle?: number;
@@ -259,6 +321,7 @@ async function getHighlighter() {
         "python",
         "go",
         "java",
+        "rust",
         "json",
         "jsonc",
         "markdown",
@@ -300,6 +363,7 @@ function getLanguage(path: string): BundledLanguage {
     py: "python",
     go: "go",
     java: "java",
+    rs: "rust",
     json: "json",
     jsonc: "jsonc",
     md: "markdown",
@@ -324,6 +388,7 @@ function getLanguage(path: string): BundledLanguage {
 
   return languages[extension] ?? "text";
 }
+
 function formatSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -343,66 +408,69 @@ export default function FileExplorer({
   const [tabs, setTabs] = useState<OpenTab[]>([]);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [copied, setCopied] = useState(false);
+  const [activePath, setActivePath] = useState("");
+  const [highlightedLines, setHighlightedLines] = useState<
+    SyntaxToken[][] | null
+  >(null);
+
   const treeEntries = demo ? DEMO_TREE : repositoryTree;
   const projectName = demo ? "repolens-starter" : repo;
-  const [activePath, setActivePath] = useState("");
 
+  const fileTree = useMemo(() => {
+    const root: TreeNode = {
+      name: projectName,
+      path: "",
+      type: "folder",
+      children: [],
+    };
 
-const fileTree = useMemo(() => {
-  const root: TreeNode = {
-    name: projectName,
-    path: "",
-    type: "folder",
-    children: [],
-  };
+    for (const file of treeEntries) {
+      const parts = file.path.split("/");
+      let current = root;
 
-  for (const file of treeEntries) {
-    const parts = file.path.split("/");
-    let current = root;
+      parts.forEach((part, index) => {
+        const isFile = index === parts.length - 1;
+        const path = parts.slice(0, index + 1).join("/");
 
-    parts.forEach((part, index) => {
-      const isFile = index === parts.length - 1;
-      const path = parts.slice(0, index + 1).join("/");
+        let existing = current.children?.find(
+          (node) => node.name === part
+        );
 
-      let existing = current.children?.find(
-        (node) => node.name === part
-      );
+        if (!existing) {
+          existing = {
+            name: part,
+            path,
+            type: isFile ? "file" : "folder",
+            ...(isFile
+              ? { sha: file.sha, size: file.size }
+              : { children: [] }),
+          };
 
-      if (!existing) {
-        existing = {
-          name: part,
-          path,
-          type: isFile ? "file" : "folder",
-          ...(isFile
-            ? { sha: file.sha, size: file.size }
-            : { children: [] }),
-        };
+          current.children?.push(existing);
+        }
 
-        current.children?.push(existing);
-      }
+        if (!isFile) current = existing;
+      });
+    }
 
-      if (!isFile) current = existing;
-    });
-  }
+    const sortTree = (nodes: TreeNode[]) => {
+      nodes.sort((a, b) => {
+        if (a.type !== b.type) {
+          return a.type === "folder" ? -1 : 1;
+        }
 
-  const sortTree = (nodes: TreeNode[]) => {
-    nodes.sort((a, b) => {
-      if (a.type !== b.type) {
-        return a.type === "folder" ? -1 : 1;
-      }
+        return a.name.localeCompare(b.name);
+      });
 
-      return a.name.localeCompare(b.name);
-    });
+      nodes.forEach((node) => {
+        if (node.children) sortTree(node.children);
+      });
+    };
 
-    nodes.forEach((node) => {
-      if (node.children) sortTree(node.children);
-    });
-  };
+    sortTree(root.children ?? []);
 
-  sortTree(root.children ?? []);
-
-  return root;
-}, [treeEntries, projectName]);
+    return root;
+  }, [treeEntries, projectName]);
 
   const visibleTree = useMemo(() => {
     if (!search.trim()) return fileTree.children ?? [];
@@ -435,45 +503,47 @@ const fileTree = useMemo(() => {
   }, [fileTree, search]);
 
   const activeTab = tabs.find((tab) => tab.path === activePath);
-  const [highlightedLines, setHighlightedLines] = useState<
-  SyntaxToken[][] | null
->(null);
 
-useEffect(() => {
-  let cancelled = false;
+  useEffect(() => {
+    let cancelled = false;
 
-  async function highlightCode() {
-    if (!activeTab || activeTab.loading || activeTab.error) {
-      setHighlightedLines(null);
-      return;
-    }
-
-    try {
-      const highlighter = await getHighlighter();
-
-      const result = highlighter.codeToTokens(activeTab.content, {
-        lang: getLanguage(activeTab.path),
-        theme: "github-dark",
-      });
-
-      if (!cancelled) {
-        setHighlightedLines(result.tokens);
-      }
-    } catch (error) {
-      console.error("Syntax highlighting error:", error);
-
-      if (!cancelled) {
+    async function highlightCode() {
+      if (!activeTab || activeTab.loading || activeTab.error) {
         setHighlightedLines(null);
+        return;
+      }
+
+      try {
+        const highlighter = await getHighlighter();
+
+        const result = highlighter.codeToTokens(activeTab.content, {
+          lang: getLanguage(activeTab.path),
+          theme: "github-dark",
+        });
+
+        if (!cancelled) {
+          setHighlightedLines(result.tokens);
+        }
+      } catch (error) {
+        console.error("Syntax highlighting error:", error);
+
+        if (!cancelled) {
+          setHighlightedLines(null);
+        }
       }
     }
-  }
 
-  highlightCode();
+    highlightCode();
 
-  return () => {
-    cancelled = true;
-  };
-}, [activeTab?.path, activeTab?.content, activeTab?.loading, activeTab?.error]);
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    activeTab?.path,
+    activeTab?.content,
+    activeTab?.loading,
+    activeTab?.error,
+  ]);
 
   async function openFile(file: RepositoryTreeEntry) {
     if (!isViewableFile(file.path)) return;
@@ -496,7 +566,8 @@ useEffect(() => {
 
     setTabs((current) => [...current, newTab]);
     setActivePath(file.path);
-        if (demo) {
+
+    if (demo) {
       setTabs((current) =>
         current.map((tab) =>
           tab.path === file.path
@@ -512,6 +583,7 @@ useEffect(() => {
 
       return;
     }
+
     try {
       const params = new URLSearchParams({
         owner,
@@ -559,36 +631,36 @@ useEffect(() => {
       );
     }
   }
-useEffect(() => {
-  if (!fileNavigationRequest) return;
 
-  const targetFile = treeEntries.find(
-    (file) => file.path === fileNavigationRequest.path
-  );
+  useEffect(() => {
+    if (!fileNavigationRequest) return;
 
-  if (!targetFile || !isViewableFile(targetFile.path)) {
-    console.warn(
-      "File Explorer: Requested file was not found:",
-      fileNavigationRequest.path
-    );
-    return;
-  }
-
-  // Dosyanın bulunduğu bütün klasörleri aç.
-  const folders = targetFile.path
-    .split("/")
-    .slice(0, -1)
-    .map((_, index, parts) =>
-      parts.slice(0, index + 1).join("/")
+    const targetFile = treeEntries.find(
+      (file) => file.path === fileNavigationRequest.path
     );
 
-  setExpanded((current) =>
-    Array.from(new Set([...current, ...folders]))
-  );
+    if (!targetFile || !isViewableFile(targetFile.path)) {
+      console.warn(
+        "File Explorer: Requested file was not found:",
+        fileNavigationRequest.path
+      );
+      return;
+    }
 
-  // Dosyayı editörde aç.
-  void openFile(targetFile);
-}, [fileNavigationRequest, treeEntries]);
+    const folders = targetFile.path
+      .split("/")
+      .slice(0, -1)
+      .map((_, index, parts) =>
+        parts.slice(0, index + 1).join("/")
+      );
+
+    setExpanded((current) =>
+      Array.from(new Set([...current, ...folders]))
+    );
+
+    void openFile(targetFile);
+  }, [fileNavigationRequest, treeEntries]);
+
   function closeTab(path: string) {
     const index = tabs.findIndex((tab) => tab.path === path);
     const remaining = tabs.filter((tab) => tab.path !== path);
@@ -706,21 +778,22 @@ useEffect(() => {
     });
   }
 
-const totalFiles = treeEntries.length;
-const analyzedCount = files.length;
-const folderCount = useMemo(() => {
-  const folders = new Set<string>();
+  const totalFiles = treeEntries.length;
+  const analyzedCount = files.length;
 
-  treeEntries.forEach((file) => {
-    const parts = file.path.split("/");
+  const folderCount = useMemo(() => {
+    const folders = new Set<string>();
 
-    for (let i = 1; i < parts.length; i++) {
-      folders.add(parts.slice(0, i).join("/"));
-    }
-  });
+    treeEntries.forEach((file) => {
+      const parts = file.path.split("/");
 
-  return folders.size;
-}, [repositoryTree]);
+      for (let i = 1; i < parts.length; i++) {
+        folders.add(parts.slice(0, i).join("/"));
+      }
+    });
+
+    return folders.size;
+  }, [treeEntries]);
 
   return (
     <div className="overflow-hidden rounded-xl border border-[#283241] bg-[#10141c] shadow-[0_12px_40px_rgba(0,0,0,0.16)]">
@@ -978,51 +1051,51 @@ const folderCount = useMemo(() => {
                   </span>
                 </div>
 
-<pre className="min-w-max py-4 font-mono text-[12px] leading-[23px]">
-  {activeTab.content.split("\n").map((line, index) => {
-    const tokens = highlightedLines?.[index];
+                <pre className="min-w-max py-4 font-mono text-[12px] leading-[23px]">
+                  {activeTab.content.split("\n").map((line, index) => {
+                    const tokens = highlightedLines?.[index];
 
-    return (
-      <div
-        key={index}
-        className="flex min-h-[23px] hover:bg-[#171d28]"
-      >
-        <span className="sticky left-0 z-[1] w-14 shrink-0 select-none border-r border-[#283241] bg-[#10141c] pr-4 text-right text-[10px] text-[#526078]">
-          {index + 1}
-        </span>
+                    return (
+                      <div
+                        key={index}
+                        className="flex min-h-[23px] hover:bg-[#171d28]"
+                      >
+                        <span className="sticky left-0 z-[1] w-14 shrink-0 select-none border-r border-[#283241] bg-[#10141c] pr-4 text-right text-[10px] text-[#526078]">
+                          {index + 1}
+                        </span>
 
-        <code className="whitespace-pre px-4 text-[#c7d1df]">
-          {tokens ? (
-            tokens.map((token, tokenIndex) => (
-              <span
-                key={tokenIndex}
-                style={{
-                  color: token.color,
-                  fontStyle:
-                    token.fontStyle && (token.fontStyle & 1)
-                      ? "italic"
-                      : undefined,
-                  fontWeight:
-                    token.fontStyle && (token.fontStyle & 2)
-                      ? "bold"
-                      : undefined,
-                  textDecoration:
-                    token.fontStyle && (token.fontStyle & 4)
-                      ? "underline"
-                      : undefined,
-                }}
-              >
-                {token.content}
-              </span>
-            ))
-          ) : (
-            line || " "
-          )}
-        </code>
-      </div>
-    );
-  })}
-</pre>
+                        <code className="whitespace-pre px-4 text-[#c7d1df]">
+                          {tokens ? (
+                            tokens.map((token, tokenIndex) => (
+                              <span
+                                key={tokenIndex}
+                                style={{
+                                  color: token.color,
+                                  fontStyle:
+                                    token.fontStyle && (token.fontStyle & 1)
+                                      ? "italic"
+                                      : undefined,
+                                  fontWeight:
+                                    token.fontStyle && (token.fontStyle & 2)
+                                      ? "bold"
+                                      : undefined,
+                                  textDecoration:
+                                    token.fontStyle && (token.fontStyle & 4)
+                                      ? "underline"
+                                      : undefined,
+                                }}
+                              >
+                                {token.content}
+                              </span>
+                            ))
+                          ) : (
+                            line || " "
+                          )}
+                        </code>
+                      </div>
+                    );
+                  })}
+                </pre>
               </div>
             )}
           </div>
