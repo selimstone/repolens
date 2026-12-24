@@ -492,6 +492,13 @@ useEffect(() => {
     }
 
     setSelectedRepositoryId(repo.id);
+
+    if (analysisResult?.repository !== repo.fullName) {
+      setAnalysisResult(null);
+      setFileNavigationRequest(null);
+    }
+
+    setAnalysisError("");
   } catch (error) {
     console.error("Repository selection error:", error);
 
