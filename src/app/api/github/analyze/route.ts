@@ -254,15 +254,22 @@ export async function POST(request: Request) {
       sha: shaByPath.get(file.path) ?? "",
     }));
 
-    return NextResponse.json({
-      repository: `${owner}/${repo}`,
-      branch,
-      commitSha,
-      analyzedAt: new Date().toISOString(),
-      repositoryTree,
-      ...analysis,
-      files: filesWithSha,
-    });
+    return NextResponse.json(
+      {
+        repository: `${owner}/${repo}`,
+        branch,
+        commitSha,
+        analyzedAt: new Date().toISOString(),
+        repositoryTree,
+        ...analysis,
+        files: filesWithSha,
+      },
+      {
+        headers: {
+          "Cache-Control": "private, no-store, max-age=0",
+        },
+      }
+    );
   } catch (error) {
     console.error("Repository analysis error:", error);
 
