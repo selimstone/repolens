@@ -56,7 +56,6 @@ export async function POST(request: Request) {
       typeof owner !== "string" ||
       typeof repo !== "string" ||
       typeof branch !== "string" ||
-      owner !== user.user_metadata?.user_name ||
       !/^[a-zA-Z0-9_.-]+$/.test(owner) ||
       !/^[a-zA-Z0-9_.-]+$/.test(repo) ||
       !/^[a-zA-Z0-9_.-]+$/.test(branch)
