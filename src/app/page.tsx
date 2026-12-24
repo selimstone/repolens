@@ -16,6 +16,7 @@ import {
   CircleAlert,
   Code2,
   FileCode2,
+  Files,
   FolderGit2,
   GitBranch,
   GitFork,
@@ -33,7 +34,7 @@ const navigation = [
     items: [
       { label: "Dashboard", icon: LayoutDashboard, href: "#dashboard", active: true },
       { label: "Architecture", icon: Network, href: "#architecture" },
-      { label: "Files", href: "#files" },
+      { label: "Files", icon: Files, href: "#files" },
     ],
   },
   {
@@ -660,6 +661,9 @@ const dashboardStats: {
     background: "bg-[#e7a64b]/10",
   },
 ];
+
+  const selectedRepository =
+    repositories.find((repository) => repository.id === selectedRepositoryId) ?? null;
 
   return (
     <div className="min-h-screen bg-[#10141c] text-[#edf1f7]">
@@ -1386,23 +1390,59 @@ const dashboardStats: {
   </div>
 
   {analysisResult ? (
-
-<FileExplorer
-  owner={analysisResult.repository.split("/")[0]}
-  repo={analysisResult.repository.split("/")[1]}
-  files={analysisResult.files}
-  repositoryTree={analysisResult.repositoryTree}
-  fileNavigationRequest={fileNavigationRequest}
-/>
-) : (
-  <FileExplorer
-    owner="demo"
-    repo="repolens-starter"
-    files={[]}
-    repositoryTree={[]}
-    demo
-  />
-)}
+    <FileExplorer
+      key={`${analysisResult.repository}:${analysisResult.commitSha}`}
+      owner={analysisResult.repository.split("/")[0]}
+      repo={analysisResult.repository.split("/")[1]}
+      files={analysisResult.files}
+      repositoryTree={analysisResult.repositoryTree}
+      fileNavigationRequest={fileNavigationRequest}
+    />
+  ) : githubStatus === "disconnected" ? (
+    <FileExplorer
+      owner="demo"
+      repo="repolens-starter"
+      files={[]}
+      repositoryTree={[]}
+      demo
+    />
+  ) : (
+    <div className="rounded-xl border border-dashed border-[#344052] bg-[#131923] px-6 py-12 text-center">
+      <div className="mx-auto flex size-14 items-center justify-center rounded-2xl border border-[#344052] bg-[#202938] text-[#8ba5ff]">
+        <Files size={25} />
+      </div>
+      <h4 className="mt-4 text-sm font-semibold text-[#edf1f7]">Repository analysis required</h4>
+      <p className="mx-auto mt-2 max-w-md text-xs leading-6 text-[#8994a7]">
+        Select a GitHub repository and analyze it before browsing its files.
+        Once analysis is complete, the file tree and source viewer will appear here.
+      </p>
+      {githubStatus === "loading" ? (
+        <p className="mt-5 text-xs text-[#8994a7]">Checking GitHub connection...</p>
+      ) : githubStatus === "reconnect" ? (
+        <p className="mt-5 text-xs text-[#e7a64b]">Reconnect your GitHub account from the header to continue.</p>
+      ) : selectedRepository ? (
+        <div className="mt-6 flex flex-col items-center gap-3">
+          <p className="text-xs text-[#aeb9ca]">Selected repository: <span className="font-semibold text-white">{selectedRepository.fullName}</span></p>
+          <button
+            onClick={() => void runAnalysis(selectedRepository)}
+            disabled={analyzingRepo !== ""}
+            className="inline-flex items-center gap-2 rounded-lg border border-[#465b91] bg-[#7595f5]/15 px-5 py-2.5 text-xs font-semibold text-[#a7bbff] transition hover:bg-[#7595f5]/25 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {analyzingRepo === selectedRepository.fullName ? (
+              <><Activity size={14} className="animate-spin" />Analyzing repository...</>
+            ) : (
+              <>Analyze selected repository<ArrowUpRight size={14} /></>
+            )}
+          </button>
+        </div>
+      ) : (
+        <button
+          onClick={() => document.getElementById("repositories")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+          className="mt-6 inline-flex items-center gap-2 rounded-lg border border-[#465b91] bg-[#7595f5]/15 px-5 py-2.5 text-xs font-semibold text-[#a7bbff] transition hover:bg-[#7595f5]/25"
+        >Select a repository<ArrowUpRight size={14} /></button>
+      )}
+    </div>
+  )}
 </section>
 
           {/* Code Health */}
