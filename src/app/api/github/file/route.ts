@@ -139,11 +139,7 @@ export async function GET(request: Request) {
       );
     }
 
-    const username = user.user_metadata?.user_name;
-
     if (
-      !username ||
-      owner !== username ||
       !/^[a-zA-Z0-9_.-]+$/.test(owner) ||
       !/^[a-zA-Z0-9_.-]+$/.test(repo) ||
       !/^[a-f0-9]{40}$/i.test(sha) ||
