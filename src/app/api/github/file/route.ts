@@ -195,13 +195,20 @@ export async function GET(request: Request) {
       .toString("utf-8")
       .replace(/^\uFEFF/, "");
 
-    return NextResponse.json({
-      repository: `${owner}/${repo}`,
-      path,
-      sha,
-      size: blob.size,
-      content,
-    });
+    return NextResponse.json(
+      {
+        repository: `${owner}/${repo}`,
+        path,
+        sha,
+        size: blob.size,
+        content,
+      },
+      {
+        headers: {
+          "Cache-Control": "private, no-store, max-age=0",
+        },
+      }
+    );
   } catch (error) {
     console.error("GitHub file error:", error);
 
