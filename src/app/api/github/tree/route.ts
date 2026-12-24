@@ -44,7 +44,6 @@ if (!githubToken) {
     }
 
     if (
-      owner !== user.user_metadata?.user_name ||
       !/^[a-zA-Z0-9_.-]+$/.test(owner) ||
       !/^[a-zA-Z0-9_.-]+$/.test(repo)
     ) {
