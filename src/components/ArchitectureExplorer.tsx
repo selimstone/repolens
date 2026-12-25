@@ -505,7 +505,7 @@ labelBgBorderRadius: 5,
     });
 
     return () => cancelAnimationFrame(frame);
-  }, [visibleNodes, fitView];
+  }, [visibleNodes, fitView]);
 
   const selectedFile = selectedPath
     ? fileMap.get(selectedPath) ?? null
