@@ -1,8 +1,9 @@
 
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { isValidGitRef } from "@/lib/github-ref.mjs";
 
-const SUPPORTED_EXTENSIONS = [".js", ".jsx", ".ts", ".tsx"];
+const SUPPORTED_EXTENSIONS = [".js", ".jsx", ".ts", ".tsx", ".py", ".java", ".go", ".rs"];
 
 export async function GET(request: Request) {
   try {
@@ -12,21 +13,18 @@ export async function GET(request: Request) {
       data: { user },
       error: authError,
     } = await supabase.auth.getUser();
-    const {
-  data: { session },
-} = await supabase.auth.getSession();
-
-const githubToken = session?.provider_token;
-
-if (!githubToken) {
-  return NextResponse.json(
-    { error: "GitHub access token not found. Please reconnect GitHub." },
-    { status: 401 }
-  );
-}
     if (authError || !user) {
       return NextResponse.json(
         { error: "Authentication required." },
+        { status: 401 }
+      );
+    }
+
+    const { data: { session } } = await supabase.auth.getSession();
+    const githubToken = session?.provider_token;
+    if (!githubToken) {
+      return NextResponse.json(
+        { error: "GitHub access token not found. Please reconnect GitHub." },
         { status: 401 }
       );
     }
@@ -45,7 +43,8 @@ if (!githubToken) {
 
     if (
       !/^[a-zA-Z0-9_.-]+$/.test(owner) ||
-      !/^[a-zA-Z0-9_.-]+$/.test(repo)
+      !/^[a-zA-Z0-9_.-]+$/.test(repo) ||
+      !isValidGitRef(branch)
     ) {
       return NextResponse.json(
         { error: "Invalid repository selection." },
@@ -61,7 +60,8 @@ headers: {
   Authorization: `Bearer ${githubToken}`,
   "X-GitHub-Api-Version": "2022-11-28",
 },
-      next: { revalidate: 0 },
+      cache: "no-store",
+      signal: AbortSignal.timeout(20_000),
     });
 
     if (!response.ok) {
@@ -78,7 +78,7 @@ headers: {
         (item: { type: string; path: string; size?: number }) =>
           item.type === "blob" &&
           SUPPORTED_EXTENSIONS.some((extension) =>
-            item.path.endsWith(extension)
+            item.path.toLowerCase().endsWith(extension)
           )
       )
       .map(
