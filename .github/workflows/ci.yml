@@ -41,3 +41,25 @@ jobs:
         run: npx tsc --noEmit
       - name: Production build
         run: npm run build
+      - name: Install Playwright Chromium
+        run: |
+          npm install --no-save --package-lock=false --legacy-peer-deps playwright@1.58.0
+          npx playwright install --with-deps chromium
+      - name: Start production server
+        run: |
+          nohup npm run start -- --hostname 127.0.0.1 > "$RUNNER_TEMP/repolens-server.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/repolens-server.pid"
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3000/ -o /dev/null; then
+              echo "Local production server is ready."
+              exit 0
+            fi
+            sleep 2
+          done
+          cat "$RUNNER_TEMP/repolens-server.log"
+          exit 1
+      - name: Browser smoke tests
+        env:
+          REPOLENS_BASE_URL: http://127.0.0.1:3000
+          REPOLENS_SCREENSHOT_PATH: ${{ runner.temp }}/repolens-ci-smoke.png
+        run: node scripts/capture-production-screenshot.mjs
