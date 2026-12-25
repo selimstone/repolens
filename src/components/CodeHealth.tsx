@@ -2,6 +2,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useI18n } from "@/lib/i18n";
 import {
   AlertCircle,
   AlertTriangle,
@@ -120,6 +121,7 @@ export default function CodeHealth({
   circularDependencies,
   onGoToFile,
 }: CodeHealthProps) {
+  const { t, formatNumber } = useI18n();
   const [selectedFinding, setSelectedFinding] =
     useState<string | null>(null);
 
@@ -130,21 +132,18 @@ export default function CodeHealth({
       item.errors.forEach((error, errorIndex) => {
         result.push({
           id: `syntax-${index}-${errorIndex}`,
-          category: "Syntax Error",
+          category: t("Syntax Errors"),
           title: error.message,
           path: item.path,
-          description:
-            "The language parser detected a syntax error in this file.",
+          description: t("The language parser detected a syntax error in this file."),
           severity: "high",
           language: getLanguage(item.path),
           detail:
             error.line !== null
-              ? `Line ${error.line}${
-                  error.column !== null
-                    ? `, column ${error.column}`
-                    : ""
-                }`
-              : "Location information is unavailable.",
+              ? error.column !== null
+                ? t("Line {line}, column {column}", { line: error.line, column: error.column })
+                : t("Line {line}", { line: error.line })
+              : t("Location information is unavailable."),
         });
       });
     });
@@ -152,11 +151,10 @@ export default function CodeHealth({
     circularDependencies.forEach((cycle, index) => {
       result.push({
         id: `cycle-${index}`,
-        category: "Circular Dependency",
-        title: `${cycle.length - 1}-file dependency cycle`,
+        category: t("Circular Dependencies"),
+        title: t("{count}-file dependency cycle", { count: cycle.length - 1 }),
         path: cycle[0],
-        description:
-          "These files depend on each other directly or indirectly, creating a circular dependency.",
+        description: t("These files depend on each other directly or indirectly, creating a circular dependency."),
         severity: "high",
         language: getLanguage(cycle[0]),
         detail: cycle.join(" → "),
@@ -166,11 +164,10 @@ export default function CodeHealth({
     unresolvedImports.forEach((item, index) => {
       result.push({
         id: `unresolved-${index}`,
-        category: "Unresolved Import",
+        category: t("Unresolved Imports"),
         title: item.dependency,
         path: item.file,
-        description:
-          "The import path could not be resolved among the analyzed files. This may be caused by a missing file, an incorrect module path, an unsupported extension, or an external dependency.",
+        description: t("The import path could not be resolved among the analyzed files. This may be caused by a missing file, an incorrect module path, an unsupported extension, or an external dependency."),
         severity: "high",
         language: getLanguage(item.file),
       });
@@ -179,11 +176,13 @@ export default function CodeHealth({
     codeHealth.highComplexityFiles.forEach((file, index) => {
       result.push({
         id: `complexity-${index}`,
-        category: "High Complexity",
-        title: `Complexity score: ${file.complexity}`,
+        category: t("High Complexity"),
+        title: t("Complexity score: {count}", { count: file.complexity })
         path: file.path,
-        description:
-          `The file has a control flow complexity score of ${file.complexity}. This value meets or exceeds the configured threshold of ${codeHealth.thresholds.highComplexity}.`,
+        description: t("The file has a control flow complexity score of {score}. This value meets or exceeds the configured threshold of {threshold}.", {
+          score: file.complexity,
+          threshold: codeHealth.thresholds.highComplexity,
+        }),
         severity: "medium",
         language: getLanguage(file.path),
       });
@@ -192,11 +191,12 @@ export default function CodeHealth({
     codeHealth.largeFiles.forEach((file, index) => {
       result.push({
         id: `large-${index}`,
-        category: "Large File",
-        title: `${file.lines.toLocaleString("en-US")} lines`,
+        category: t("Large Files"),
+        title: t("{count} lines", { count: formatNumber(file.lines) })
         path: file.path,
-        description:
-          `This file exceeds the configured review threshold of ${codeHealth.thresholds.largeFile} lines. Consider splitting it into smaller modules.`,
+        description: t("This file exceeds the configured review threshold of {threshold} lines. Consider splitting it into smaller modules.", {
+          threshold: codeHealth.thresholds.largeFile,
+        }),
         severity: "medium",
         language: getLanguage(file.path),
       });
@@ -205,11 +205,10 @@ export default function CodeHealth({
     codeHealth.unusedFiles.forEach((path, index) => {
       result.push({
         id: `unused-${index}`,
-        category: "Potentially Unused File",
-        title: "No static dependency connection found",
+        category: t("Unused Files"),
+        title: t("No static dependency connection found"),
         path,
-        description:
-          "No static dependency path to this file was found from the detected entry points. This does not necessarily mean the file is unused. Check for dynamic imports, framework-managed entry points, and language-specific loading mechanisms before removing it.",
+        description: t("No static dependency path to this file was found from the detected entry points. This does not necessarily mean the file is unused. Check for dynamic imports, framework-managed entry points, and language-specific loading mechanisms before removing it."),
         severity: "low",
         language: getLanguage(path),
       });
@@ -220,6 +219,8 @@ export default function CodeHealth({
     codeHealth,
     unresolvedImports,
     circularDependencies,
+    t,
+    formatNumber,
   ]);
 
   const selected = findings.find(
@@ -240,46 +241,46 @@ export default function CodeHealth({
 
   const categories = [
     {
-      label: "Circular Dependencies",
+      label: t("Circular Dependencies"),
       count: circularDependencies.length,
       icon: Workflow,
       color: "text-rose-400",
-      description: "Files connected in dependency cycles",
+      description: t("Files connected in dependency cycles"),
     },
     {
-      label: "Unused Files",
+      label: t("Unused Files"),
       count: codeHealth.unusedFiles.length,
       icon: FileCode2,
       color: "text-sky-400",
-      description: "Files not reachable through static imports",
+      description: t("Files not reachable through static imports"),
     },
     {
-      label: "High Complexity",
+      label: t("High Complexity"),
       count: codeHealth.highComplexityFiles.length,
       icon: Network,
       color: "text-amber-400",
-      description: "Files exceeding the complexity threshold",
+      description: t("Files exceeding the complexity threshold"),
     },
     {
-      label: "Large Files",
+      label: t("Large Files"),
       count: codeHealth.largeFiles.length,
       icon: AlertTriangle,
       color: "text-orange-400",
-      description: "Files exceeding the line count threshold",
+      description: t("Files exceeding the line count threshold"),
     },
     {
-      label: "Unresolved Imports",
+      label: t("Unresolved Imports"),
       count: unresolvedImports.length,
       icon: GitBranch,
       color: "text-rose-400",
-      description: "Unresolved local dependencies",
+      description: t("Unresolved local dependencies"),
     },
     {
-      label: "Syntax Errors",
+      label: t("Syntax Errors"),
       count: codeHealth.syntaxErrors.length,
       icon: CircleAlert,
       color: "text-rose-400",
-      description: "Files containing parser errors",
+      description: t("Files containing parser errors"),
     },
   ];
 
