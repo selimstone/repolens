@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { Session } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import GitHubConnectButton from "@/components/GitHubConnectButton";
 import ArchitectureExplorer from "@/components/ArchitectureExplorer";
@@ -190,7 +191,7 @@ useEffect(() => {
   const supabase = createClient();
   let mounted = true;
 
-  async function checkConnection(session: any) {
+  async function checkConnection(session: Session | null) {
     if (!mounted) return;
 
     if (!session) {
@@ -203,7 +204,7 @@ useEffect(() => {
     const isGitHub =
       provider === "github" ||
       session.user?.identities?.some(
-        (identity: any) => identity.provider === "github"
+        identity => identity.provider === "github"
       );
 
     if (!isGitHub) {
@@ -306,7 +307,6 @@ useEffect(() => {
     window.removeEventListener("keydown", handleEscape);
   };
 }, [settingsOpen]);
-  const [developerOpen, setDeveloperOpen] = useState(false);
   const [loadingRepos, setLoadingRepos] = useState(true);
   const [recentActivity, setRecentActivity] = useState<ActivityEntry[]>([]);
   const [activityLoading, setActivityLoading] = useState(true);
@@ -1359,6 +1359,7 @@ const dashboardStats: {
 
   {analysisResult ? (
     <ArchitectureExplorer
+      key={`${analysisResult.repository}:${analysisResult.branch}:${analysisResult.commitSha}`}
       nodes={analysisResult.dependencyGraph.nodes}
       edges={analysisResult.dependencyGraph.edges}
       files={analysisResult.files}
@@ -1492,6 +1493,7 @@ will appear here after repository analysis.
 
   {analysisResult ? (
     <ImpactAnalysis
+      key={`${analysisResult.repository}:${analysisResult.branch}:${analysisResult.commitSha}`}
       nodes={analysisResult.dependencyGraph.nodes}
       edges={analysisResult.dependencyGraph.edges}
     />
