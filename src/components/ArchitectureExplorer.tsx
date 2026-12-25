@@ -214,21 +214,6 @@ function ArchitectureExplorerContent({
     return Array.from(unique.values());
   }, [edges, nodeIds]);
 
-  const degreeMap = useMemo(() => {
-    const degree = new Map<string, number>();
-
-    for (const node of normalizedNodes) {
-      degree.set(node.id, 0);
-    }
-
-    for (const edge of normalizedEdges) {
-      degree.set(edge.source, (degree.get(edge.source) ?? 0) + 1);
-      degree.set(edge.target, (degree.get(edge.target) ?? 0) + 1);
-    }
-
-    return degree;
-  }, [normalizedNodes, normalizedEdges]);
-
   const connectedNodeIds = useMemo(() => {
     const connected = new Set<string>();
 
@@ -388,9 +373,6 @@ labelBgBorderRadius: 5,
   useEffect(() => {
     setFlowNodes(initialNodes);
     setFlowEdges(initialEdges);
-    setSelectedPath(null);
-    setHoveredNodeId(null);
-    setHoveredEdgeId(null);
   }, [initialNodes, initialEdges, setFlowNodes, setFlowEdges]);
 
   const normalizedSearch = searchQuery.trim().toLocaleLowerCase("en");
@@ -523,7 +505,7 @@ labelBgBorderRadius: 5,
     });
 
     return () => cancelAnimationFrame(frame);
-  }, [visibleNodes.length, fitView]);
+  }, [visibleNodes, fitView];
 
   const selectedFile = selectedPath
     ? fileMap.get(selectedPath) ?? null
