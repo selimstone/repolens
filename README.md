@@ -51,6 +51,7 @@ Detect potential code quality issues, including:
 | Python | `.py` |
 | Java | `.java` |
 | Go | `.go` |
+| Rust | `.rs` |
 
 ## Tech Stack
 
@@ -94,10 +95,10 @@ Create a `.env.local` file in the project root:
 
 ```env
 NEXT_PUBLIC_SUPABASE_URL=
-NEXT_PUBLIC_SUPABASE_ANON_KEY=
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
 ```
 
-Add your Supabase project URL and anon key.
+Add your Supabase project URL and publishable key. Existing deployments using `NEXT_PUBLIC_SUPABASE_ANON_KEY` remain supported for backwards compatibility.
 
 Configure the GitHub OAuth provider in Supabase and set the appropriate OAuth callback URLs for your local and production environments.
 
