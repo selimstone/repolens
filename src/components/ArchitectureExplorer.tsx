@@ -18,6 +18,7 @@ import {
   type Node,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
+import { useI18n } from "@/lib/i18n";
 import {
   Activity,
   ArrowDownRight,
@@ -141,6 +142,7 @@ function ArchitectureExplorerContent({
   edges,
   files,
 }: Props) {
+  const { t, formatNumber } = useI18n();
   const { fitView } = useReactFlow();
 
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
@@ -547,10 +549,10 @@ labelBgBorderRadius: 5,
 
             <div>
               <h3 className="text-sm font-semibold text-[#edf1f7]">
-                Architecture Explorer
+                {t("Architecture Explorer")}
               </h3>
               <p className="mt-0.5 text-[11px] text-[#8994a7]">
-                Explore files and their dependencies.
+                {t("Explore files and their dependencies.")}
               </p>
             </div>
           </div>
@@ -560,7 +562,7 @@ labelBgBorderRadius: 5,
           <div className="flex items-center gap-2 rounded-lg border border-[#283241] bg-[#171d28] px-3 py-2 text-xs text-[#b8c2d2]">
             <Layers3 size={14} className="text-[#8ba5ff]" />
             <span>
-              Showing{" "}
+              {t("Showing")}{" "}
               <strong className="text-[#edf1f7]">
                 {visibleNodes.length}
               </strong>{" "}
@@ -568,7 +570,7 @@ labelBgBorderRadius: 5,
               <strong className="text-[#edf1f7]">
                 {normalizedNodes.length}
               </strong>{" "}
-              files
+              {t("files")}
             </span>
           </div>
 
@@ -578,7 +580,7 @@ labelBgBorderRadius: 5,
               <strong className="text-[#edf1f7]">
                 {visibleEdges.length}
               </strong>{" "}
-              connections
+              {t("connections")}
             </span>
           </div>
         </div>
@@ -593,7 +595,7 @@ labelBgBorderRadius: 5,
           <input
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
-            placeholder="Search files or paths..."
+            placeholder={t("Search files or paths...")}
             className="h-10 w-full rounded-lg border border-[#283241] bg-[#171d28] pl-9 pr-9 text-xs text-[#edf1f7] outline-none transition placeholder:text-[#687487] focus:border-[#7595f5]/60"
           />
           {searchQuery && (
@@ -601,7 +603,7 @@ labelBgBorderRadius: 5,
               type="button"
               onClick={() => setSearchQuery("")}
               className="absolute right-3 top-1/2 -translate-y-1/2 text-[#8994a7] hover:text-white"
-              aria-label="Clear search"
+              aria-label={t("Clear search")}
             >
               <X size={14} />
             </button>
@@ -611,9 +613,9 @@ labelBgBorderRadius: 5,
         <div className="flex flex-wrap items-center gap-1.5">
           {(
             [
-              ["all", "All files"],
-              ["connected", "Connected"],
-              ["isolated", "Isolated"],
+              ["all", t("All files")],
+              ["connected", t("Connected")],
+              ["isolated", t("Isolated")],
             ] as const
           ).map(([value, label]) => (
             <button
@@ -636,7 +638,7 @@ labelBgBorderRadius: 5,
               onClick={clearFilters}
               className="rounded-lg px-2.5 py-2 text-[11px] text-[#8994a7] transition hover:text-white"
             >
-              Reset
+              {t("Reset")}
             </button>
           )}
         </div>
@@ -648,27 +650,27 @@ labelBgBorderRadius: 5,
             <div className="flex min-h-[620px] flex-col items-center justify-center px-6 text-center">
               <Boxes size={34} className="mb-3 text-[#53627a]" />
               <h4 className="text-sm font-semibold text-[#edf1f7]">
-                No files to display
+                {t("No files to display")}
               </h4>
               <p className="mt-1 max-w-sm text-xs leading-5 text-[#8994a7]">
-No supported JavaScript, TypeScript, Python, Java or Go files were found in this repository.
+{t("No supported JavaScript, TypeScript, Python, Java or Go files were found in this repository.")}
               </p>
             </div>
           ) : visibleNodes.length === 0 ? (
             <div className="flex min-h-[620px] flex-col items-center justify-center px-6 text-center">
               <Search size={30} className="mb-3 text-[#53627a]" />
               <h4 className="text-sm font-semibold text-[#edf1f7]">
-                No matching files
+                {t("No matching files")}
               </h4>
               <p className="mt-1 text-xs text-[#8994a7]">
-                Try another search or change the active filter.
+                {t("Try another search or change the active filter.")}
               </p>
               <button
                 type="button"
                 onClick={clearFilters}
                 className="mt-4 rounded-lg border border-[#7595f5]/30 bg-[#7595f5]/10 px-3 py-2 text-xs font-medium text-[#a9bcff] hover:bg-[#7595f5]/15"
               >
-                Clear filters
+                {t("Clear filters")}
               </button>
             </div>
           ) : (
@@ -770,7 +772,7 @@ No supported JavaScript, TypeScript, Python, Java or Go files were found in this
 </span>
                       {selectedFile?.hasErrors && (
                         <span className="rounded-md border border-[#e17887]/20 bg-[#e17887]/10 px-2 py-1 text-[9px] font-semibold text-[#e99aa5]">
-                          Parse errors
+                          {t("Parse errors")}
                         </span>
                       )}
                     </div>
@@ -799,7 +801,7 @@ No supported JavaScript, TypeScript, Python, Java or Go files were found in this
                   <div className="rounded-xl border border-[#283241] bg-[#171d28] p-3">
                     <div className="flex items-center gap-1.5 text-[#8994a7]">
                       <FileCode2 size={13} />
-                      <span className="text-[10px]">Lines</span>
+                      <span className="text-[10px]">{t("Lines")}</span>
                     </div>
                     <p className="mt-2 text-lg font-semibold text-[#edf1f7]">
                       {selectedFile?.lines ?? selectedNode.lines}
@@ -809,7 +811,7 @@ No supported JavaScript, TypeScript, Python, Java or Go files were found in this
                   <div className="rounded-xl border border-[#283241] bg-[#171d28] p-3">
                     <div className="flex items-center gap-1.5 text-[#8994a7]">
                       <GitBranch size={13} />
-                      <span className="text-[10px]">Connections</span>
+                      <span className="text-[10px]">{t("Connections")}</span>
                     </div>
                     <p className="mt-2 text-lg font-semibold text-[#edf1f7]">
                       {connectedFiles.size}
@@ -819,7 +821,7 @@ No supported JavaScript, TypeScript, Python, Java or Go files were found in this
                   <div className="rounded-xl border border-[#283241] bg-[#171d28] p-3">
                     <div className="flex items-center gap-1.5 text-[#8994a7]">
                       <Activity size={13} />
-                      <span className="text-[10px]">Functions</span>
+                      <span className="text-[10px]">{t("Functions")}</span>
                     </div>
                     <p className="mt-2 text-lg font-semibold text-[#edf1f7]">
                       {selectedFile?.functions ?? 0}
@@ -829,7 +831,7 @@ No supported JavaScript, TypeScript, Python, Java or Go files were found in this
                   <div className="rounded-xl border border-[#283241] bg-[#171d28] p-3">
                     <div className="flex items-center gap-1.5 text-[#8994a7]">
                       <Boxes size={13} />
-                      <span className="text-[10px]">Components</span>
+                      <span className="text-[10px]">{t("Components")}</span>
                     </div>
                     <p className="mt-2 text-lg font-semibold text-[#edf1f7]">
                       {selectedFile?.components.length ?? 0}
@@ -840,10 +842,10 @@ No supported JavaScript, TypeScript, Python, Java or Go files were found in this
                 <section>
                   <div className="mb-2 flex items-center justify-between">
                     <h5 className="text-[11px] font-semibold text-[#edf1f7]">
-                      Dependencies
+                      {t("Dependencies")}
                     </h5>
                     <span className="text-[10px] text-[#8994a7]">
-                      {outgoingEdges.length} outgoing
+                      {outgoingEdges.length} {t("outgoing")}
                     </span>
                   </div>
 
@@ -871,7 +873,7 @@ No supported JavaScript, TypeScript, Python, Java or Go files were found in this
                     </div>
                   ) : (
                     <p className="rounded-lg border border-dashed border-[#283241] px-3 py-3 text-[10px] text-[#687487]">
-                      This file does not import any analyzed local files.
+                      {t("This file does not import any analyzed local files.")}
                     </p>
                   )}
                 </section>
@@ -879,10 +881,10 @@ No supported JavaScript, TypeScript, Python, Java or Go files were found in this
                 <section>
                   <div className="mb-2 flex items-center justify-between">
                     <h5 className="text-[11px] font-semibold text-[#edf1f7]">
-                      Used by
+                      {t("Used by")}
                     </h5>
                     <span className="text-[10px] text-[#8994a7]">
-                      {incomingEdges.length} incoming
+                      {incomingEdges.length} {t("incoming")}
                     </span>
                   </div>
 
@@ -910,14 +912,14 @@ No supported JavaScript, TypeScript, Python, Java or Go files were found in this
                     </div>
                   ) : (
                     <p className="rounded-lg border border-dashed border-[#283241] px-3 py-3 text-[10px] text-[#687487]">
-                      No analyzed files import this file.
+                      {t("No analyzed files import this file.")}
                     </p>
                   )}
                 </section>
 
                 <section>
                   <h5 className="mb-2 text-[11px] font-semibold text-[#edf1f7]">
-                    Detected components
+                    {t("Detected components")}
                   </h5>
 
                   {selectedFile?.components.length ? (
@@ -933,14 +935,14 @@ No supported JavaScript, TypeScript, Python, Java or Go files were found in this
                     </div>
                   ) : (
                     <p className="text-[10px] text-[#687487]">
-                      No React components detected.
+                      {t("No React components detected.")}
                     </p>
                   )}
                 </section>
 
 <section>
   <h5 className="mb-2 text-[11px] font-semibold text-[#edf1f7]">
-    File metrics
+    {t("File metrics")}
   </h5>
 
   <div className="space-y-2 rounded-lg border border-[#283241] bg-[#171d28] p-3">
@@ -949,17 +951,17 @@ No supported JavaScript, TypeScript, Python, Java or Go files were found in this
       selectedFile?.language === "java" ||
       selectedFile?.language === "go"
         ? [
-            ["Classes / Structs", selectedFile?.classes ?? 0],
-            ["Complexity", selectedFile?.complexity ?? 0],
+            [t("Classes / Structs"), selectedFile?.classes ?? 0],
+            [t("Complexity"), selectedFile?.complexity ?? 0],
           ]
         : [
-            ["JSX elements", selectedFile?.jsxElements ?? 0],
-            ["State hooks", selectedFile?.stateHooks ?? 0],
-            ["Classes", selectedFile?.classes ?? 0],
+            [t("JSX elements"), selectedFile?.jsxElements ?? 0],
+            [t("State hooks"), selectedFile?.stateHooks ?? 0],
+            [t("Classes"), selectedFile?.classes ?? 0],
             ["Complexity", selectedFile?.complexity ?? 0],
           ]),
-      ["Functions", selectedFile?.functions ?? 0],
-      ["Imports", selectedFile?.imports.length ?? 0],
+      [t("Functions"), selectedFile?.functions ?? 0],
+      [t("Imports"), selectedFile?.imports.length ?? 0],
     ].map(([label, value]) => (
       <div
         key={String(label)}
@@ -985,17 +987,16 @@ No supported JavaScript, TypeScript, Python, Java or Go files were found in this
               </div>
 
               <h4 className="text-xs font-semibold text-[#edf1f7]">
-                File Inspector
+                {t("File Inspector")}
               </h4>
 
               <p className="mt-2 max-w-[210px] text-[10px] leading-5 text-[#8994a7]">
-                Select a file in the graph to inspect its metrics,
-                dependencies, components and relationships.
+                {t("Select a file in the graph to inspect its metrics, dependencies and detected components.")}
               </p>
 
               <div className="mt-5 flex items-center gap-2 text-[10px] text-[#687487]">
                 <span className="h-1.5 w-1.5 rounded-full bg-[#48b99a]" />
-                {normalizedNodes.length} files analyzed
+                {t("{count} files analyzed", { count: formatNumber(normalizedNodes.length) })}
               </div>
             </div>
           )}
@@ -1004,7 +1005,7 @@ No supported JavaScript, TypeScript, Python, Java or Go files were found in this
 
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#283241] px-4 py-3">
         <p className="text-[10px] text-[#687487]">
-          Select a node to explore its dependencies.
+          {t("Select a node to explore its dependencies.")}
         </p>
         <p className="text-[10px] text-[#687487]">
           {normalizedNodes.length} nodes · {normalizedEdges.length} edges
