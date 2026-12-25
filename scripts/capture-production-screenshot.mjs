@@ -103,6 +103,41 @@ try {
   await page.waitForFunction(() => document.querySelectorAll("#files .file-explorer-tab").length === 1, null, { timeout: 10_000 });
   if (!(await page.locator("#files .file-tree-file.is-active").count())) throw new Error("The active file state was not restored after closing a tab.");
 
+  // Global search: keep the dialog inside the viewport and navigate to the exact result.
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.keyboard.press("Control+k");
+  const searchDialog = page.locator(".search-dialog[role='dialog']");
+  await searchDialog.waitFor({ state: "visible", timeout: 10_000 });
+  const searchBounds = await searchDialog.boundingBox();
+  if (!searchBounds || searchBounds.x < 0 || searchBounds.y < 0 || searchBounds.x + searchBounds.width > 1600 || searchBounds.y + searchBounds.height > 1100) {
+    throw new Error("The Search dialog exceeds the desktop viewport.");
+  }
+
+  const firstRepositoryResult = page.locator(".search-result[data-search-result-type='repository']").first();
+  if (await firstRepositoryResult.count()) {
+    const targetId = await firstRepositoryResult.getAttribute("data-search-target");
+    if (!targetId) throw new Error("A repository search result is missing its navigation target.");
+    await firstRepositoryResult.click();
+    await page.waitForFunction((id) => {
+      const target = document.getElementById(id);
+      return Boolean(target && target.getBoundingClientRect().top < window.innerHeight);
+    }, targetId, { timeout: 10_000 });
+  } else {
+    await page.keyboard.press("Escape");
+  }
+
+  await page.setViewportSize({ width: 390, height: 568 });
+  await page.keyboard.press("Control+k");
+  await searchDialog.waitFor({ state: "visible", timeout: 10_000 });
+  const mobileSearchBounds = await searchDialog.boundingBox();
+  if (!mobileSearchBounds || mobileSearchBounds.x < 0 || mobileSearchBounds.y < 0 || mobileSearchBounds.x + mobileSearchBounds.width > 390 || mobileSearchBounds.y + mobileSearchBounds.height > 568) {
+    throw new Error("The Search dialog exceeds the mobile viewport.");
+  }
+  await page.keyboard.press("Escape");
+  await searchDialog.waitFor({ state: "detached", timeout: 5_000 });
+  await page.setViewportSize({ width: 1600, height: 1100 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+
   // Settings modal: verify viewport bounds, body scroll lock, ESC, close button and backdrop dismissal.
   for (const viewport of [
     { width: 1600, height: 1100, name: "desktop" },

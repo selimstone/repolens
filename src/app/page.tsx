@@ -601,19 +601,25 @@ const searchResults = [
   ...repositories.map((repo) => ({
     label: repo.name,
     description: `Repository · ${repo.fullName}`,
-    target: "repositories",
+    target: `repository-${repo.id}`,
+    kind: "repository",
+    filePath: null,
   })),
 
   ...(analysisResult?.files ?? []).map((file) => ({
     label: file.path,
     description: `File · ${file.lines} lines`,
-    target: "analyzed-files",
+    target: "files",
+    kind: "file",
+    filePath: file.path,
   })),
 
   ...(analysisResult?.components ?? []).map((component) => ({
     label: component.name,
     description: `Component · ${component.file}`,
-    target: "analyzed-files",
+    target: "files",
+    kind: "component",
+    filePath: component.file,
   })),
 ].filter((item) => {
   const query = searchQuery.trim().toLowerCase();
@@ -1177,6 +1183,7 @@ const dashboardStats: {
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
       {repositories.map((repo) => (
         <div
+          id={`repository-${repo.id}`}
           key={repo.id}
           className="group rounded-xl border border-[#283241] bg-[#171d28] p-5 transition hover:border-[#465b91] hover:bg-[#1b2330]"
         >
@@ -1720,18 +1727,22 @@ const dashboardStats: {
       </main>
       {searchOpen && (
   <div
-    className="fixed inset-0 z-50 flex items-start justify-center bg-black/70 px-4 pt-[15vh] backdrop-blur-sm"
+    className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm"
     onClick={() => setSearchOpen(false)}
   >
     <div
-      className="w-full max-w-xl overflow-hidden rounded-2xl border border-[#344052] bg-[#171d28] shadow-2xl"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Search RepoLens"
+      className="search-dialog flex max-h-[calc(100dvh-2rem)] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-[#344052] bg-[#171d28] shadow-2xl"
       onClick={(event) => event.stopPropagation()}
     >
-      <div className="flex items-center gap-3 border-b border-[#283241] px-5">
+      <div className="flex shrink-0 items-center gap-3 border-b border-[#283241] px-5">
         <Search size={19} className="shrink-0 text-[#7595f5]" />
 
         <input
           autoFocus
+          aria-label="Search repositories, files and components"
           value={searchQuery}
           onChange={(event) => setSearchQuery(event.target.value)}
           placeholder="Search repositories, files, components..."
@@ -1746,13 +1757,21 @@ const dashboardStats: {
         </button>
       </div>
 
-      <div className="max-h-[400px] overflow-y-auto p-2">
+      <div className="search-results min-h-0 max-h-[400px] flex-1 overflow-y-auto overscroll-contain p-2">
         {searchResults.length > 0 ? (
           searchResults.map((result, index) => (
             <button
               key={`${result.target}-${result.label}-${index}`}
+              data-search-result-type={result.kind}
+              data-search-target={result.target}
+              data-search-file={result.filePath ?? undefined}
               onClick={() => {
                 setSearchOpen(false);
+
+                if (result.filePath) {
+                  setTimeout(() => navigateToFile(result.filePath), 100);
+                  return;
+                }
 
                 setTimeout(() => {
                   document
@@ -1763,7 +1782,7 @@ const dashboardStats: {
                     });
                 }, 100);
               }}
-              className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left transition hover:bg-[#202938]"
+              className="search-result flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left transition hover:bg-[#202938]"
             >
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#7595f5]/10 text-[#8ba5ff]">
                 <Search size={16} />
@@ -1797,7 +1816,7 @@ const dashboardStats: {
         )}
       </div>
 
-      <div className="border-t border-[#283241] px-5 py-3">
+      <div className="shrink-0 border-t border-[#283241] px-5 py-3">
         <p className="text-[10px] text-[#687589]">
           Search across repositories, analyzed files and components
         </p>
