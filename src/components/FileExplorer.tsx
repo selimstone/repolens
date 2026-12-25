@@ -617,26 +617,41 @@ export default function FileExplorer({
 
       if (node.type === "folder") {
         const FolderIcon = isExpanded ? FolderOpen : Folder;
+        const containsActive =
+          activePath !== "" && activePath.startsWith(`${node.path}/`);
 
         return (
-          <div key={node.path}>
+          <div key={node.path} className="file-tree-branch">
             <button
+              type="button"
+              aria-expanded={isExpanded}
+              data-tree-path={node.path}
               onClick={() => toggleFolder(node.path)}
-              className="flex w-full items-center gap-1.5 rounded-md py-[6px] pr-2 text-left text-[12px] text-[#aeb9ca] transition hover:bg-[#202938] hover:text-white"
-              style={{ paddingLeft: `${9 + depth * 13}px` }}
+              className={`file-tree-row file-tree-folder ${
+                isExpanded ? "is-expanded" : ""
+              } ${containsActive ? "contains-active" : ""}`}
+              style={{ paddingLeft: `${10 + depth * 13}px` }}
             >
-              {isExpanded ? (
-                <ChevronDown size={13} className="shrink-0 text-[#687589]" />
-              ) : (
-                <ChevronRight size={13} className="shrink-0 text-[#687589]" />
-              )}
+              <span className="file-tree-chevron" aria-hidden="true">
+                {isExpanded ? (
+                  <ChevronDown size={13} />
+                ) : (
+                  <ChevronRight size={13} />
+                )}
+              </span>
 
-              <FolderIcon size={14} className="shrink-0 text-[#8ba5ff]" />
-              <span className="truncate">{node.name}</span>
+              <FolderIcon
+                size={15}
+                className="file-tree-folder-icon shrink-0"
+                aria-hidden="true"
+              />
+              <span className="min-w-0 flex-1 truncate">{node.name}</span>
             </button>
 
             {isExpanded && node.children && (
-              <div>{renderTree(node.children, depth + 1)}</div>
+              <div className="file-tree-children">
+                {renderTree(node.children, depth + 1)}
+              </div>
             )}
           </div>
         );
@@ -649,6 +664,9 @@ export default function FileExplorer({
       return (
         <button
           key={node.path}
+          type="button"
+          data-tree-path={node.path}
+          aria-current={active ? "page" : undefined}
           onClick={() => {
             if (viewable && node.sha) {
               void openFile({
@@ -664,24 +682,21 @@ export default function FileExplorer({
               ? node.path
               : "This file type cannot be previewed."
           }
-          className={`group flex w-full items-center gap-2 rounded-md py-[6px] pr-2 text-left text-[12px] transition ${
-            active
-              ? "bg-[#7595f5]/15 text-[#b7c7ff]"
-              : viewable
-                ? "text-[#8994a7] hover:bg-[#202938] hover:text-white"
-                : "cursor-not-allowed text-[#526078]"
-          }`}
+          className={`file-tree-row file-tree-file ${
+            active ? "is-active" : ""
+          } ${viewable ? "" : "is-unavailable"}`}
           style={{ paddingLeft: `${29 + depth * 13}px` }}
         >
           <Icon
             size={14}
-            className={`shrink-0 ${active ? "text-[#9eb4ff]" : color}`}
+            className={`shrink-0 ${active ? "text-[#b8d3fb]" : color}`}
+            aria-hidden="true"
           />
 
-          <span className="truncate">{node.name}</span>
+          <span className="min-w-0 flex-1 truncate">{node.name}</span>
 
           {!viewable && (
-            <EyeOff size={11} className="ml-auto shrink-0 opacity-40" />
+            <EyeOff size={11} className="ml-auto shrink-0 opacity-50" aria-hidden="true" />
           )}
         </button>
       );
@@ -706,9 +721,9 @@ export default function FileExplorer({
   }, [treeEntries]);
 
   return (
-    <div className="w-full overflow-hidden rounded-xl border border-[#283241] bg-[#10141c] shadow-[0_12px_40px_rgba(0,0,0,0.16)]">
+    <div className="file-explorer-shell w-full overflow-hidden rounded-xl border shadow-[0_16px_44px_rgba(2,7,13,0.28)]">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#283241] bg-[#171d28] px-5 py-4">
+      <div className="file-explorer-header flex flex-wrap items-center justify-between gap-4 border-b px-5 py-4">
         <div className="flex min-w-0 items-center gap-3">
           <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-[#344052] bg-[#202938] text-[#8ba5ff]">
             <Files size={18} />
@@ -725,21 +740,21 @@ export default function FileExplorer({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="rounded-lg border border-[#283241] bg-[#10141c] px-3 py-2">
+          <div className="file-explorer-stat rounded-lg border px-3 py-2">
             <p className="text-[10px] text-[#687589]">{t("Files")}</p>
             <p className="mt-0.5 text-sm font-semibold tabular-nums text-[#edf1f7]">
               {totalFiles}
             </p>
           </div>
 
-          <div className="rounded-lg border border-[#283241] bg-[#10141c] px-3 py-2">
+          <div className="file-explorer-stat rounded-lg border px-3 py-2">
             <p className="text-[10px] text-[#687589]">{t("Analyzed")}</p>
             <p className="mt-0.5 text-sm font-semibold tabular-nums text-[#8ba5ff]">
               {analyzedCount}
             </p>
           </div>
 
-          <div className="rounded-lg border border-[#283241] bg-[#10141c] px-3 py-2">
+          <div className="file-explorer-stat rounded-lg border px-3 py-2">
             <p className="text-[10px] text-[#687589]">{t("Folders")}</p>
             <p className="mt-0.5 text-sm font-semibold tabular-nums text-[#edf1f7]">
               {folderCount}
@@ -749,11 +764,11 @@ export default function FileExplorer({
       </div>
 
       {/* Explorer body */}
-      <div className="flex h-[min(760px,75vh)] min-h-[560px] w-full min-w-0">
+      <div className="flex h-[min(760px,75vh)] min-h-[420px] w-full min-w-0 sm:min-h-[560px]">
         {/* Sidebar */}
         {sidebarOpen && (
-          <aside className="flex h-full w-[250px] shrink-0 flex-col overflow-hidden border-r border-[#283241] bg-[#131923] sm:w-[280px]">
-            <div className="flex h-11 shrink-0 items-center justify-between border-b border-[#283241] px-3">
+          <aside className="file-explorer-sidebar flex h-full w-[220px] shrink-0 flex-col overflow-hidden border-r sm:w-[280px]">
+            <div className="file-explorer-sidebar-header flex h-11 shrink-0 items-center justify-between border-b px-3">
               <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#8994a7]">
                 {t("Explorer")}
               </span>
@@ -767,7 +782,7 @@ export default function FileExplorer({
               </button>
             </div>
 
-            <div className="shrink-0 border-b border-[#283241] p-3">
+            <div className="file-explorer-search-wrap shrink-0 border-b p-3">
               <div className="flex h-9 items-center gap-2 rounded-lg border border-[#283241] bg-[#10141c] px-3 transition focus-within:border-[#7595f5]/60">
                 <Search size={14} className="shrink-0 text-[#687589]" />
 
@@ -789,7 +804,7 @@ export default function FileExplorer({
               </div>
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-3">
+            <div className="file-explorer-tree-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 py-3" role="tree" aria-label="Repository file tree">
               <div className="mb-2 flex items-center justify-between px-2">
                 <span className="text-[10px] font-semibold uppercase tracking-wider text-[#687589]">
                   {projectName}
@@ -819,7 +834,7 @@ export default function FileExplorer({
         )}
 
         {/* Main editor */}
-        <section className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[#10141c]">
+        <section className="file-explorer-editor flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
           {/* Editor toolbar */}
           <div className="flex h-11 shrink-0 items-center justify-between border-b border-[#283241] bg-[#131923] px-3">
             <div className="flex min-w-0 items-center gap-2">
@@ -864,7 +879,7 @@ export default function FileExplorer({
                 return (
                   <div
                     key={tab.path}
-                    className={`group flex max-w-[210px] shrink-0 items-center gap-2 border-r border-[#283241] px-3 ${
+                    className={`file-explorer-tab group flex max-w-[210px] shrink-0 items-center gap-2 border-r border-[#283241] px-3 ${
                       active
                         ? "border-t-2 border-t-[#7595f5] bg-[#10141c]"
                         : "border-t-2 border-t-transparent bg-[#131923] hover:bg-[#171d28]"
