@@ -349,8 +349,8 @@ function resolveRustImport(
 
   const cleanParts = modulePath.filter(Boolean);
   for (let length = cleanParts.length; length > 0; length--) {
-    const module = normalizePath(cleanParts.slice(0, length).join("/"));
-    const matches = [`${module}.rs`, `${module}/mod.rs`].filter((candidate) => filePaths.has(candidate));
+    const resolvedModule = normalizePath(cleanParts.slice(0, length).join("/"));
+    const matches = [`${resolvedModule}.rs`, `${resolvedModule}/mod.rs`].filter((candidate) => filePaths.has(candidate));
     if (matches.length > 0) return matches;
   }
   return [];
