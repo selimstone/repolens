@@ -177,7 +177,7 @@ export default function CodeHealth({
       result.push({
         id: `complexity-${index}`,
         category: t("High Complexity"),
-        title: t("Complexity score: {count}", { count: file.complexity })
+        title: t("Complexity score: {count}", { count: file.complexity }),
         path: file.path,
         description: t("The file has a control flow complexity score of {score}. This value meets or exceeds the configured threshold of {threshold}.", {
           score: file.complexity,
@@ -192,7 +192,7 @@ export default function CodeHealth({
       result.push({
         id: `large-${index}`,
         category: t("Large Files"),
-        title: t("{count} lines", { count: formatNumber(file.lines) })
+        title: t("{count} lines", { count: formatNumber(file.lines) }),
         path: file.path,
         description: t("This file exceeds the configured review threshold of {threshold} lines. Consider splitting it into smaller modules.", {
           threshold: codeHealth.thresholds.largeFile,
