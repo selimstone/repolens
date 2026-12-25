@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import { useI18n } from "@/lib/i18n";
 import LocaleSwitcher from "@/components/LocaleSwitcher";
@@ -15,7 +15,6 @@ import {
   Activity,
   ArrowUpRight,
   Boxes,
-  BrainCircuit,
   ChevronDown,
   CircleAlert,
   Code2,
@@ -714,8 +713,8 @@ const dashboardStats: {
               <FolderGit2 size={19} />
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-xs text-[#8994a7]">Current workspace</p>
-              <p className="truncate text-sm font-semibold">My Projects</p>
+              <p className="text-xs text-[#8994a7]">{t("Current workspace")}</p>
+              <p className="truncate text-sm font-semibold">{t("My Projects")}</p>
             </div>
             <ChevronDown size={15} className="text-[#8994a7]" />
           </button>
@@ -842,7 +841,7 @@ const dashboardStats: {
         <div className="mt-8 border-t border-[#283241] pt-5">
           <p className="text-xs text-[#687589]">RepoLens</p>
           <p className="mt-1 text-xs text-[#8994a7]">
-            Code Intelligence Platform
+            {t("Code Intelligence Platform")}
           </p>
         </div>
       </div>
@@ -990,7 +989,7 @@ const dashboardStats: {
                       RepoLens
                     </h4>
                     <p className="mt-1 text-xs text-[#8994a7]">
-                      Code Intelligence Platform
+                      {t("Code Intelligence Platform")}
                     </p>
                   </div>
                 </div>
@@ -1113,7 +1112,7 @@ const dashboardStats: {
 
   {selectionError && (
     <div className="rounded-xl border border-[#e17887]/30 bg-[#e17887]/5 p-4 text-xs text-[#e17887]">
-      {selectionError}
+      {t(selectionError)}
     </div>
   )}
 
@@ -1123,7 +1122,7 @@ const dashboardStats: {
     </div>
   ) : repoError ? (
     <div className="rounded-xl border border-[#e17887]/30 bg-[#e17887]/5 p-6 text-sm text-[#e17887]">
-      {repoError}
+      {t(repoError)}
     </div>
   ) : repositories.length === 0 ? (
     <div className="rounded-xl border border-dashed border-[#344052] p-8 text-center text-sm text-[#8994a7]">
@@ -1236,11 +1235,11 @@ const dashboardStats: {
             <section className="rounded-xl border border-[#e17887]/30 bg-[#e17887]/5 p-5">
               <div className="flex items-center gap-2 text-sm font-semibold text-[#e17887]">
                 <CircleAlert size={18} />
-                Analysis failed
+                {t("Analysis failed")}
               </div>
 
               <p className="mt-2 text-xs text-[#8994a7]">
-                {analysisError}
+                {t(analysisError)}
               </p>
             </section>
           )}
@@ -1645,7 +1644,7 @@ const dashboardStats: {
 
       <p className="mt-1 text-xs text-[#8994a7]">
         {activityError
-          ? activityError
+          ? t(activityError)
           : t("Your GitHub and repository analysis activity will appear here.")}
       </p>
     </div>
