@@ -243,7 +243,7 @@ function extractRustImports(
 
     if (!useMatch) continue;
 
-    let value = useMatch[1]
+    const value = useMatch[1]
       .replace(/\s+as\s+\w+/g, "")
       .trim();
 
