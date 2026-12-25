@@ -630,41 +630,44 @@ const dashboardStats: {
   background: string;
 }[] = [
   {
-    label: "Total Files",
-    value: analysisResult?.summary.totalFiles ?? "—",
+    label: t("Total Files"),
+    value: analysisResult ? formatNumber(analysisResult.summary.totalFiles) : "—",
     description: analysisResult
-      ? `${analysisResult.summary.totalLines.toLocaleString()} lines analyzed`
-      : "Awaiting analysis",
+      ? t("{count} lines analyzed", { count: formatNumber(analysisResult.summary.totalLines) })
+      : t("Awaiting analysis"),
     icon: FileCode2,
     color: "text-[#8ba5ff]",
     background: "bg-[#7595f5]/10",
   },
   {
-    label: "Dependencies",
-    value: analysisResult?.summary.totalDependencies ?? "—",
+    label: t("Dependencies"),
+    value: analysisResult ? formatNumber(analysisResult.summary.totalDependencies) : "—",
     description: analysisResult
-      ? `${analysisResult.dependencyGraph.edges.length} internal · ${analysisResult.externalDependencies.length} external`
-      : "Awaiting analysis",
+      ? t("{internal} internal · {external} external", {
+          internal: formatNumber(analysisResult.dependencyGraph.edges.length),
+          external: formatNumber(analysisResult.externalDependencies.length),
+        })
+      : t("Awaiting analysis"),
     icon: GitFork,
     color: "text-[#55c2d8]",
     background: "bg-[#55c2d8]/10",
   },
   {
-    label: "Components",
-    value: analysisResult?.summary.totalComponents ?? "—",
+    label: t("Components"),
+    value: analysisResult ? formatNumber(analysisResult.summary.totalComponents) : "—",
     description: analysisResult
-      ? `${analysisResult.components.length} components detected`
-      : "Awaiting analysis",
+      ? t("{count} components detected", { count: formatNumber(analysisResult.components.length) })
+      : t("Awaiting analysis"),
     icon: Boxes,
     color: "text-[#b69cff]",
     background: "bg-[#b69cff]/10",
   },
   {
-    label: "Findings",
-    value: analysisResult ? totalFindings : "—",
+    label: t("Findings"),
+    value: analysisResult ? formatNumber(totalFindings) : "—",
     description: analysisResult
-      ? `${analysisResult.summary.filesWithErrors} files with syntax errors`
-      : "Awaiting analysis",
+      ? t("{count} files with syntax errors", { count: formatNumber(analysisResult.summary.filesWithErrors) })
+      : t("Awaiting analysis"),
     icon: CircleAlert,
     color: "text-[#e7a64b]",
     background: "bg-[#e7a64b]/10",
@@ -674,13 +677,14 @@ const dashboardStats: {
   const selectedRepository =
     repositories.find((repository) => repository.id === selectedRepositoryId) ?? null;
 
-  const filteredRecentActivity = recentActivity
+  const filteredRecentActivity = useMemo(() => recentActivity
     .filter((item) => activityFilter === "all" ||
       (activityFilter === "analysis" && item.type === "Analysis") ||
       (activityFilter === "github" && item.type !== "Analysis"))
     .sort((a, b) => activitySort === "newest"
       ? new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-      : new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+      : new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()),
+    [recentActivity, activityFilter, activitySort]);
 
   return (
     <div className="app-shell min-h-screen bg-[#10141c] text-[#edf1f7]">
