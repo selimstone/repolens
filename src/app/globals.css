@@ -354,3 +354,6 @@ pre, code { font-variant-ligatures: none; }
   background: rgba(77, 100, 128, .56);
   color: #fff;
 }
+
+.app-main { margin-left: var(--sidebar-width) !important; }
+@media (max-width: 1023px) { .app-main { margin-left: 0 !important; } }
