@@ -909,7 +909,7 @@ const dashboardStats: {
                 <div className="flex items-center gap-4">
                   <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#344052] bg-[#25334d]">
                     {developerProfile.avatar ? (
-                      <img src={developerProfile.avatar} alt={t("Profile")} className="h-full w-full object-cover" />
+                      <Image src={developerProfile.avatar} alt={t("Profile")} width={56} height={56} unoptimized className="h-full w-full object-cover" />
                     ) : (
                       <span className="text-xl font-semibold text-[#a9bcff]">
                         {developerProfile.name.charAt(0).toUpperCase()}
