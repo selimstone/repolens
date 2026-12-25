@@ -78,6 +78,71 @@ try {
   await localeTrigger.click();
   await page.locator(".locale-option").nth(0).click();
   await page.waitForFunction(() => document.documentElement.lang === "en");
+
+  // File Explorer: expand/collapse, path search, open multiple files and close a tab.
+  const explorer = page.locator("#files .file-explorer-shell");
+  await explorer.waitFor({ state: "visible", timeout: 15_000 });
+  await explorer.scrollIntoViewIfNeeded();
+  const firstFolder = page.locator("#files .file-tree-folder").first();
+  if (await firstFolder.count() === 0) throw new Error("The File Explorer tree did not render a folder.");
+  await firstFolder.click();
+  if (await firstFolder.getAttribute("aria-expanded") !== "true") throw new Error("A File Explorer folder did not expand.");
+  await firstFolder.click();
+  if (await firstFolder.getAttribute("aria-expanded") !== "false") throw new Error("A File Explorer folder did not collapse.");
+
+  const fileSearch = page.locator("#files input").first();
+  await fileSearch.fill("README.md");
+  const readme = page.locator('#files .file-tree-file[data-tree-path="README.md"]');
+  await readme.waitFor({ state: "visible", timeout: 10_000 });
+  await fileSearch.fill("");
+  await readme.click();
+  await page.locator("#files .file-explorer-tab").first().waitFor({ state: "visible", timeout: 10_000 });
+  await page.locator('#files .file-tree-file[data-tree-path="package.json"]').click();
+  await page.waitForFunction(() => document.querySelectorAll("#files .file-explorer-tab").length >= 2, null, { timeout: 10_000 });
+  await page.locator("#files .file-explorer-tab").last().locator('button[title="Close tab"]').click();
+  await page.waitForFunction(() => document.querySelectorAll("#files .file-explorer-tab").length === 1, null, { timeout: 10_000 });
+  if (!(await page.locator("#files .file-tree-file.is-active").count())) throw new Error("The active file state was not restored after closing a tab.");
+
+  // Settings modal: verify viewport bounds, body scroll lock, ESC, close button and backdrop dismissal.
+  for (const viewport of [
+    { width: 1600, height: 1100, name: "desktop" },
+    { width: 900, height: 1024, name: "tablet" },
+    { width: 390, height: 844, name: "mobile" },
+  ]) {
+    await page.setViewportSize({ width: viewport.width, height: viewport.height });
+    const settingsButton = viewport.width <= 1023
+      ? page.locator(".mobile-nav button").filter({ hasText: "Settings" }).first()
+      : page.locator(".app-sidebar button").filter({ hasText: "Settings" }).first();
+    await settingsButton.waitFor({ state: "visible", timeout: 10_000 });
+    await settingsButton.click();
+
+    const dialog = page.locator(".settings-dialog[role='dialog']");
+    await dialog.waitFor({ state: "visible", timeout: 10_000 });
+    const bounds = await dialog.boundingBox();
+    if (!bounds || bounds.x < 0 || bounds.y < 0 || bounds.x + bounds.width > viewport.width + 1 || bounds.y + bounds.height > viewport.height + 1) {
+      throw new Error("The Settings dialog exceeds the " + viewport.name + " viewport.");
+    }
+    const bodyLocked = await page.evaluate(() => document.body.style.overflow === "hidden");
+    if (!bodyLocked) throw new Error("The page did not lock background scrolling while Settings was open.");
+
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "detached", timeout: 5_000 });
+    const bodyRestored = await page.evaluate(() => document.body.style.overflow !== "hidden");
+    if (!bodyRestored) throw new Error("Background scrolling was not restored after closing Settings with Escape.");
+  }
+
+  // The explicit Close button and clicking the overlay both remain supported.
+  await page.setViewportSize({ width: 1600, height: 1100 });
+  const desktopSettings = page.locator(".app-sidebar button").filter({ hasText: "Settings" }).first();
+  await desktopSettings.click();
+  const settingsDialog = page.locator(".settings-dialog[role='dialog']");
+  await settingsDialog.waitFor({ state: "visible" });
+  await settingsDialog.getByRole("button", { name: "Close" }).click();
+  await settingsDialog.waitFor({ state: "detached" });
+  await desktopSettings.click();
+  await page.locator(".settings-backdrop").click({ position: { x: 8, y: 8 } });
+  await settingsDialog.waitFor({ state: "detached" });
+
   await page.waitForTimeout(1_000);
   if (pageErrors.length > 0) throw new Error("Browser runtime errors: " + pageErrors.join(" | "));
 
