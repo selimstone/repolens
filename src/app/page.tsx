@@ -906,11 +906,7 @@ const dashboardStats: {
                 <div className="flex items-center gap-4">
                   <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#344052] bg-[#25334d]">
                     {developerProfile.avatar ? (
-                      <img
-                        src={developerProfile.avatar}
-                        alt="Profile"
-                        className="h-full w-full object-cover"
-                      />
+                      <Image src={developerProfile.avatar} alt={t("Profile")} width={56} height={56} unoptimized className="h-full w-full object-cover" />
                     ) : (
                       <span className="text-xl font-semibold text-[#a9bcff]">
                         {developerProfile.name.charAt(0).toUpperCase()}
@@ -923,34 +919,34 @@ const dashboardStats: {
                       {developerProfile.name}
                     </p>
                     <p className="mt-1 truncate text-xs text-[#8994a7]">
-                      {developerProfile.email || "Email unavailable"}
+                      {developerProfile.email || t("Email unavailable")}
                     </p>
 <div className="mt-3">
   {githubStatus === "loading" && (
     <span className="inline-flex items-center gap-2 text-xs text-[#8994a7]">
       <span className="h-2 w-2 animate-pulse rounded-full bg-[#8994a7]" />
-      Checking...
+      {t("Checking...")}
     </span>
   )}
 
   {githubStatus === "connected" && (
     <span className="inline-flex items-center gap-2 text-xs text-[#48b99a]">
       <span className="h-2 w-2 rounded-full bg-[#48b99a]" />
-      Connected
+      {t("Connected")}
     </span>
   )}
 
   {githubStatus === "disconnected" && (
     <span className="inline-flex items-center gap-2 text-xs text-[#e17887]">
       <span className="h-2 w-2 rounded-full bg-[#e17887]" />
-      Not connected
+      {t("Not connected")}
     </span>
   )}
 
   {githubStatus === "reconnect" && (
     <span className="inline-flex items-center gap-2 text-xs text-[#e5ae62]">
       <span className="h-2 w-2 rounded-full bg-[#e5ae62]" />
-      Reconnect required
+      {t("Reconnect required")}
     </span>
   )}
 </div>
@@ -968,10 +964,10 @@ const dashboardStats: {
 
                   <div>
                     <p className="text-sm font-medium text-white">
-                      GitHub Integration
+                      {t("GitHub Integration")}
                     </p>
                     <p className="mt-1 text-xs text-[#8994a7]">
-                      Manage your GitHub connection from the dashboard.
+                      {t("Manage your GitHub connection from the dashboard.")}
                     </p>
                   </div>
                 </div>
@@ -998,14 +994,17 @@ const dashboardStats: {
 
               <div className="rounded-xl border border-[#283241] bg-[#10141c] p-5">
                 <h4 className="text-sm font-semibold text-white">
-                  Analysis Engine
+                  {t("Analysis Engine")}
                 </h4>
                 <p className="mt-2 text-xs leading-6 text-[#8994a7]">
-                  Static repository analysis for JavaScript, JSX, TypeScript
-                  and TSX projects.
+                  {t("Static repository analysis for JavaScript, JSX, TypeScript and TSX projects.")}
                 </p>
               </div>
-
+              <div className="rounded-xl border border-[#283241] bg-[#10141c] p-5">
+                <h4 className="text-sm font-semibold text-white">{t("Language")}</h4>
+                <p className="mt-1 text-xs leading-5 text-[#8994a7]">{t("Choose the language used across the entire RepoLens interface.")}</p>
+                <div className="mt-4"><LocaleSwitcher full /></div>
+              </div>
             </div>
           )}
         </div>
