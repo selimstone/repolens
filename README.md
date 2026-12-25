@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/selimstone/repolens/readme-assets/screenshots/repolens-dashboard.png" alt="RepoLens production dashboard showing the repository workspace, code intelligence metrics and recent activity" width="100%" />
+  <img src="https://raw.githubusercontent.com/selimstone/repolens/readme-assets/screenshots/repolens-dashboard.png" alt="Latest RepoLens production dashboard with the graphite theme, repository explorer, analysis workspace and recent activity" width="100%" />
 </p>
 
 <h1 align="center">RepoLens</h1>
@@ -32,10 +32,12 @@ The application combines a multi-language static analyzer with interactive visua
 - **GitHub workspace** — connect a GitHub account, browse accessible repositories and save the selected repository.
 - **Repository analysis** — inspect supported source files, imports, functions, classes, components, syntax errors and code-health indicators.
 - **Architecture Explorer** — navigate an interactive dependency graph, search files and distinguish connected from isolated nodes.
-- **File Explorer** — browse the repository tree, open source files in tabs and inspect syntax-highlighted content.
+- **File Explorer** — explore a folder-first repository tree, search paths, expand and collapse folders, open multiple files in editor tabs, switch between tabs and copy syntax-highlighted content.
 - **Code Health** — review circular dependencies, potentially unused files, high-complexity files, large files, unresolved imports and parser errors.
 - **Impact Analysis** — trace direct and indirect dependents to understand the potential reach of a file change.
 - **Recent Activity** — review repository and GitHub events with filtering and chronological sorting.
+- **Premium graphite interface** — use consistent charcoal surfaces, slate panels, accessible contrast and refined focus, hover and selected states throughout the workspace.
+- **Responsive Settings** — manage account and application preferences in a modal with keyboard focus handling, background scroll control and `Escape` dismissal.
 - **Persistent preferences** — keep the chosen repository and interface language across visits.
 - **Responsive workspace** — use the same dashboard on desktop, tablet and mobile.
 
@@ -145,7 +147,7 @@ npx tsc --noEmit
 npm run build
 ```
 
-GitHub Actions runs the same test, lint, type-check and production-build steps for pushes and pull requests.
+GitHub Actions runs unit tests, ESLint, TypeScript checks and a production build for pushes and pull requests. A Playwright browser suite also verifies locale persistence, responsive layouts, File Explorer folder/search/tab interactions, Settings at desktop/tablet/mobile sizes, `Escape` dismissal and browser runtime errors. After a successful `main` run, a separate workflow captures the live production interface and stores the image on the `readme-assets` branch so screenshot updates do not require another Vercel deployment.
 
 ## Analysis limits
 

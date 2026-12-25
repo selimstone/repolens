@@ -143,7 +143,25 @@ try {
   await page.locator(".settings-backdrop").click({ position: { x: 8, y: 8 } });
   await settingsDialog.waitFor({ state: "detached" });
 
-  await page.waitForTimeout(1_000);
+  // Full-page screenshots must start at the document origin. Fixed navigation
+  // otherwise gets composited at the scroll position used by the interaction tests.
+  await page.evaluate(() => {
+    window.history.scrollRestoration = "manual";
+    window.scrollTo(0, 0);
+  });
+  await page.waitForFunction(() => window.scrollY === 0);
+  await page.waitForTimeout(500);
+
+  const topbarBounds = await page.locator(".app-topbar").boundingBox();
+  if (!topbarBounds || Math.abs(topbarBounds.y) > 2) {
+    throw new Error("The production screenshot must capture the top bar at the top of the page.");
+  }
+
+  const sidebarBounds = await page.locator(".app-sidebar").boundingBox();
+  if (!sidebarBounds || Math.abs(sidebarBounds.y) > 2) {
+    throw new Error("The production screenshot must capture the desktop sidebar at the top of the page.");
+  }
+
   if (pageErrors.length > 0) throw new Error("Browser runtime errors: " + pageErrors.join(" | "));
 
   await page.screenshot({ path: outputPath, fullPage: true, animations: "disabled" });
