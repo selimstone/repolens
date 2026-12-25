@@ -1,5 +1,11 @@
 import { chromium } from "playwright";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
+
+const playwrightModulePath = process.env.PLAYWRIGHT_MODULE_PATH;
+const { chromium } = playwrightModulePath
+  ? await import(pathToFileURL(playwrightModulePath).href)
+  : await import("playwright");
 
 const baseUrl = process.env.REPOLENS_BASE_URL ?? "http://127.0.0.1:3000";
 const outputPath = process.env.REPOLENS_SCREENSHOT_PATH ?? path.join(process.env.RUNNER_TEMP ?? process.cwd(), "repolens-dashboard.png");
