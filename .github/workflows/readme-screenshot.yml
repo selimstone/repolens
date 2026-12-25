@@ -14,7 +14,7 @@ permissions:
 jobs:
   capture:
     if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - name: Checkout production source
@@ -28,15 +28,17 @@ jobs:
           node-version: 26.x
       - name: Install dependencies
         run: npm ci
-      - name: Install Playwright Chromium
+      - name: Install isolated Playwright Chromium
         run: |
-          npm install --no-save --package-lock=false --legacy-peer-deps playwright@1.58.0
-          npx playwright install --with-deps chromium
+          mkdir -p "$RUNNER_TEMP/playwright"
+          npm install --prefix "$RUNNER_TEMP/playwright" --no-save --package-lock=false playwright@1.58.0
+          "$RUNNER_TEMP/playwright/node_modules/.bin/playwright" install --with-deps chromium
       - name: Verify production alias and capture live interface
         env:
           REPOLENS_BASE_URL: https://repolenstwo.vercel.app
           REPOLENS_WAIT_FOR_PRODUCTION: "true"
           REPOLENS_SCREENSHOT_PATH: ${{ runner.temp }}/repolens-dashboard.png
+          PLAYWRIGHT_MODULE_PATH: ${{ runner.temp }}/playwright/node_modules/playwright/index.mjs
         run: node scripts/capture-production-screenshot.mjs
       - name: Checkout README asset branch
         run: |
