@@ -291,26 +291,26 @@ export default function CodeHealth({
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-5 w-5 text-[#7595f5]" />
             <h2 className="text-lg font-semibold text-[#edf1f7]">
-              Code Health
+              {t("Code Health")}
             </h2>
           </div>
 
           <p className="mt-1 text-sm text-[#8994a7]">
-            Repository code quality and static analysis findings
+            {t("Repository code quality and static analysis findings")}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="rounded-lg bg-rose-400/10 px-3 py-2 text-rose-400">
-            {highCount} high
+            {highCount} {t("high")}
           </span>
 
           <span className="rounded-lg bg-amber-400/10 px-3 py-2 text-amber-400">
-            {mediumCount} medium
+            {mediumCount} {t("medium")}
           </span>
 
           <span className="rounded-lg bg-sky-400/10 px-3 py-2 text-sky-400">
-            {lowCount} info
+            {lowCount} {t("info")}
           </span>
         </div>
       </div>
@@ -351,16 +351,16 @@ export default function CodeHealth({
           <div className="flex items-center justify-between border-b border-[#283241] px-4 py-4">
             <div>
               <h3 className="text-sm font-semibold text-[#edf1f7]">
-                Analysis Findings
+                {t("Analysis Findings")}
               </h3>
 
               <p className="mt-1 text-xs text-[#8994a7]">
-                Select a finding to view its details
+                {t("Select a finding to view its details")}
               </p>
             </div>
 
             <span className="rounded-lg bg-[#222b39] px-2.5 py-1 text-xs text-[#aeb9ca]">
-              {findings.length} findings
+              {t("{count} findings", { count: formatNumber(findings.length) })}
             </span>
           </div>
 
@@ -369,11 +369,11 @@ export default function CodeHealth({
               <CheckCircle2 className="h-10 w-10 text-emerald-400" />
 
               <p className="mt-3 text-sm font-medium text-[#edf1f7]">
-                No findings detected
+                {t("No findings detected")}
               </p>
 
               <p className="mt-1 max-w-sm text-xs text-[#8994a7]">
-                This result covers only the currently available static analysis checks.
+                {t("This result covers only the currently available static analysis checks.")}
               </p>
             </div>
           ) : (
@@ -422,7 +422,7 @@ export default function CodeHealth({
                       <span
                         className={`rounded-md px-2 py-1 text-[10px] ${style.background} ${style.text}`}
                       >
-                        {style.label}
+                        {t(style.label)}
                       </span>
 
                       <span className="text-[10px] text-[#8994a7]">
@@ -444,7 +444,7 @@ export default function CodeHealth({
 
         <div className="rounded-xl border border-[#283241] bg-[#171d28] p-5">
           <h3 className="text-sm font-semibold text-[#edf1f7]">
-            Finding Details
+            {t("Finding Details")}
           </h3>
 
           {selected ? (
@@ -473,7 +473,7 @@ export default function CodeHealth({
 
               <div className="rounded-lg border border-[#283241] bg-[#10141c] p-3">
                 <p className="text-[11px] font-medium uppercase tracking-wider text-[#8994a7]">
-                  Related File
+                  {t("Related File")}
                 </p>
 
                 <p className="mt-2 break-all font-mono text-xs text-[#9bb2ff]">
@@ -483,7 +483,7 @@ export default function CodeHealth({
 
               <div>
                 <p className="text-xs font-medium text-[#aeb9ca]">
-                  Description
+                  {t("Description")}
                 </p>
 
                 <p className="mt-2 text-sm leading-6 text-[#8994a7]">
@@ -494,7 +494,7 @@ export default function CodeHealth({
               {selected.detail && (
                 <div>
                   <p className="text-xs font-medium text-[#aeb9ca]">
-                    Technical Details
+                    {t("Technical Details")}
                   </p>
 
                   <p className="mt-2 break-words rounded-lg bg-[#10141c] p-3 font-mono text-xs leading-5 text-[#c4cede]">
@@ -508,7 +508,7 @@ export default function CodeHealth({
   onClick={() => onGoToFile(selected.path)}
   className="inline-flex items-center gap-2 text-sm font-medium text-[#8da8ff] transition hover:text-[#b1c3ff]"
 >
-  Open {selected.path.split("/").pop()} in File Explorer
+  {t("Open {file} in File Explorer", { file: selected.path.split("/").pop() ?? selected.path })}
   <ChevronRight className="h-4 w-4" />
 </button>
             </div>
@@ -517,11 +517,11 @@ export default function CodeHealth({
               <FileCode2 className="h-9 w-9 text-[#526078]" />
 
               <p className="mt-3 text-sm font-medium text-[#cbd3df]">
-                No finding selected
+                {t("No finding selected")}
               </p>
 
               <p className="mt-1 max-w-xs text-xs leading-5 text-[#8994a7]">
-                Select a finding from the list to inspect its file path and technical explanation.
+                {t("Select a finding from the list to inspect its file path and technical explanation.")}
               </p>
             </div>
           )}
@@ -529,10 +529,7 @@ export default function CodeHealth({
       </div>
 
       <p className="text-xs leading-5 text-[#718096]">
-        Note: Unused file detection is based on the static dependency graph.
-        Dynamically loaded or framework-managed files should be reviewed
-        separately. Complexity scores are heuristic measurements calculated
-        at the file level.
+        {t("Note: Unused file detection is based on the static dependency graph. Dynamically loaded or framework-managed files should be reviewed separately. Complexity scores are heuristic measurements calculated at the file level.")}
       </p>
     </section>
   );
