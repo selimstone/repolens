@@ -716,7 +716,7 @@ export default function FileExplorer({
               {t("Repository Explorer")}
             </h3>
             <p className="mt-0.5 truncate text-[11px] text-[#8994a7]">
-              {demo ? "Guest Preview · Example Project" : `${owner}/${repo}`}
+              {demo ? t("Guest Preview · Example Project") : `${owner}/${repo}`}
             </p>
           </div>
         </div>
@@ -752,7 +752,7 @@ export default function FileExplorer({
           <aside className="flex h-full w-[250px] shrink-0 flex-col overflow-hidden border-r border-[#283241] bg-[#131923] sm:w-[280px]">
             <div className="flex h-11 shrink-0 items-center justify-between border-b border-[#283241] px-3">
               <span className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#8994a7]">
-                Explorer
+                {t("Explorer")}
               </span>
 
               <button
@@ -801,7 +801,7 @@ export default function FileExplorer({
                 renderTree(visibleTree)
               ) : (
                 <p className="px-3 py-8 text-center text-xs text-[#687589]">
-                  No files found.
+                  {t("No files found.")}
                 </p>
               )}
             </div>
@@ -835,7 +835,7 @@ export default function FileExplorer({
               <span className="truncate text-[11px] text-[#8994a7]">
                 {activeTab
                   ? activeTab.path
-                  : "Select a file to start exploring"}
+                  : t("Select a file to start exploring")}
               </span>
             </div>
 
@@ -903,43 +903,41 @@ export default function FileExplorer({
                 </div>
 
                 <h4 className="text-sm font-semibold text-[#edf1f7]">
-                  Explore your codebase
+                  {t("Explore your codebase")}
                 </h4>
 
                 <p className="mt-2 max-w-[300px] text-xs leading-6 text-[#8994a7]">
-                  Select a file from the repository tree to inspect its
-                  contents. You can open multiple files and switch between
-                  tabs.
+                  {t("Select a file from the repository tree to inspect its contents. You can open multiple files and switch between tabs.")}
                 </p>
 
                 <div className="mt-6 flex items-center gap-4 text-[10px] text-[#687589]">
                   <span className="flex items-center gap-1.5">
                     <Folder size={12} className="text-[#8ba5ff]" />
-                    {folderCount} folders
+                    {t("{count} folders", { count: formatNumber(folderCount) })}
                   </span>
 
                   <span className="flex items-center gap-1.5">
                     <FileCode2 size={12} className="text-blue-400" />
-                    {totalFiles} files
+                    {t("{count} files", { count: formatNumber(totalFiles) })}
                   </span>
                 </div>
               </div>
             ) : activeTab.loading ? (
               <div className="flex h-full min-h-0 items-center justify-center gap-3 text-xs text-[#8994a7]">
                 <Loader2 size={17} className="animate-spin text-[#8ba5ff]" />
-                Loading {activeTab.path.split("/").pop()}...
+                {t("Loading {file}", { file: activeTab.path.split("/").pop() ?? activeTab.path })}
               </div>
             ) : activeTab.error ? (
               <div className="flex h-full min-h-0 flex-col items-center justify-center gap-3 overflow-auto px-6 text-center">
                 <AlertCircle size={25} className="text-[#e17887]" />
                 <p className="text-xs text-[#e17887]">
-                  {activeTab.error}
+                  {t(activeTab.error)}
                 </p>
                 <button
                   onClick={() => closeTab(activeTab.path)}
                   className="rounded-md border border-[#344052] px-3 py-1.5 text-[11px] text-[#aeb9ca] hover:bg-[#202938]"
                 >
-                  Close tab
+                  {t("Close tab")}
                 </button>
               </div>
             ) : (
