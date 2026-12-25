@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useI18n } from "@/lib/i18n";
 import type { BundledLanguage } from "shiki";
 import {
@@ -458,9 +458,10 @@ export default function FileExplorer({
     activeTab?.content,
     activeTab?.loading,
     activeTab?.error,
+    activeTab,
   ]);
 
-  async function openFile(file: RepositoryTreeEntry) {
+  const openFile = useCallback(async (file: RepositoryTreeEntry) => {
     if (!isViewableFile(file.path)) return;
 
     const existing = tabs.find((tab) => tab.path === file.path);
@@ -544,7 +545,7 @@ export default function FileExplorer({
         )
       );
     }
-  }
+  }, [tabs, demo, owner, repo, t]);
 
   useEffect(() => {
     if (!fileNavigationRequest) return;
@@ -568,12 +569,14 @@ export default function FileExplorer({
         parts.slice(0, index + 1).join("/")
       );
 
-    setExpanded((current) =>
-      Array.from(new Set([...current, ...folders]))
-    );
+    setExpanded((current) => {
+      const next = new Set(current);
+      folders.forEach((folder) => next.add(folder));
+      return next.size === current.length ? current : Array.from(next);
+    });
 
     void openFile(targetFile);
-  }, [fileNavigationRequest, treeEntries]);
+  }, [fileNavigationRequest, treeEntries, openFile]);
 
   function closeTab(path: string) {
     const index = tabs.findIndex((tab) => tab.path === path);
