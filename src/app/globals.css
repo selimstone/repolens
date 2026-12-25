@@ -357,3 +357,41 @@ pre, code { font-variant-ligatures: none; }
 
 .app-main { margin-left: var(--sidebar-width) !important; }
 @media (max-width: 1023px) { .app-main { margin-left: 0 !important; } }
+
+
+@media (max-width: 1023px) {
+  .mobile-nav {
+    position: fixed;
+    display: flex;
+    align-items: stretch;
+    justify-content: space-around;
+    gap: 2px;
+    left: 10px;
+    right: 10px;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    z-index: 35;
+    padding: 7px 5px;
+    border: 1px solid rgba(129,154,184,.32);
+    border-radius: 17px;
+    background: rgba(31,42,56,.94);
+    box-shadow: 0 18px 45px rgba(1,6,12,.44);
+    backdrop-filter: blur(24px);
+  }
+  .mobile-nav-item {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    padding: 8px 3px;
+    border-radius: 10px;
+    color: #9aabc0;
+    font-size: 9px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .mobile-nav-item.is-active { color: #d4e4fa; background: rgba(124,163,219,.16); }
+  .app-content { padding-bottom: 112px !important; }
+}
