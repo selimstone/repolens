@@ -800,19 +800,19 @@ const dashboardStats: {
       {/* Sidebar */}
       <div className="hidden w-60 shrink-0 border-r border-[#283241] bg-[#131923] p-5 sm:block">
         <div className="mb-8">
-          <h2 className="text-lg font-semibold text-white">Settings</h2>
+          <h2 className="text-lg font-semibold text-white">{t("Settings")}</h2>
           <p className="mt-1 text-xs text-[#8994a7]">
-              Public and private repositories from your GitHub account.
+              {t("Public and private repositories from your GitHub account.")}
           </p>
         </div>
 
         <p className="mb-3 px-3 text-[10px] font-semibold uppercase tracking-[0.15em] text-[#687589]">
-          Preferences
+          {t("Preferences")}
         </p>
 
         {[
-          { id: "account", label: "Account", icon: ShieldCheck },
-          { id: "application", label: "Application", icon: Settings2 },
+          { id: "account", label: t("Account"), icon: ShieldCheck },
+          { id: "application", label: t("Application"), icon: Settings2 },
         ].map((item) => {
           const Icon = item.icon;
           const active = settingsTab === item.id;
@@ -849,12 +849,12 @@ const dashboardStats: {
         <div className="flex items-center justify-between border-b border-[#283241] px-6 py-5">
           <div>
             <h3 className="text-base font-semibold text-white">
-              {settingsTab === "account" ? "Account" : "Application"}
+              {settingsTab === "account" ? t("Account") : t("Application")}
             </h3>
             <p className="mt-1 text-xs text-[#8994a7]">
               {settingsTab === "account"
-                ? "Manage your connected account."
-                : "RepoLens application information."}
+                ? t("Manage your connected account.")
+                : t("RepoLens application information.")}
             </p>
           </div>
 
@@ -862,7 +862,7 @@ const dashboardStats: {
             onClick={() => setSettingsOpen(false)}
             className="rounded-lg border border-[#344052] px-3 py-2 text-xs text-[#8994a7] transition hover:bg-[#202938] hover:text-white"
           >
-            Close
+            {t("Close")}
           </button>
         </div>
 
@@ -871,8 +871,8 @@ const dashboardStats: {
           {/* Mobile Navigation */}
           <div className="mb-5 grid grid-cols-2 gap-2 sm:hidden">
             {[
-              { id: "account", label: "Account" },
-              { id: "application", label: "Application" },
+              { id: "account", label: t("Account") },
+              { id: "application", label: t("Application") },
             ].map((item) => (
               <button
                 key={item.id}
@@ -896,10 +896,10 @@ const dashboardStats: {
               <div className="rounded-xl border border-[#283241] bg-[#10141c] p-5">
                 <div className="mb-5">
                   <h4 className="text-sm font-semibold text-white">
-                    Connected Account
+                    {t("Connected Account")}
                   </h4>
                   <p className="mt-1 text-xs text-[#8994a7]">
-                    Your currently authenticated account.
+                    {t("Your currently authenticated account.")}
                   </p>
                 </div>
 
