@@ -1,0 +1,57 @@
+name: Capture production README screenshot
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  capture:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout production source
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 26.x
+      - name: Install dependencies
+        run: npm ci
+      - name: Install Playwright Chromium
+        run: |
+          npm install --no-save --package-lock=false --legacy-peer-deps playwright@1.58.0
+          npx playwright install --with-deps chromium
+      - name: Verify production alias and capture live interface
+        env:
+          REPOLENS_BASE_URL: https://repolenstwo.vercel.app
+          REPOLENS_WAIT_FOR_PRODUCTION: "true"
+          REPOLENS_SCREENSHOT_PATH: ${{ runner.temp }}/repolens-dashboard.png
+        run: node scripts/capture-production-screenshot.mjs
+      - name: Checkout README asset branch
+        run: |
+          git fetch origin readme-assets
+          git switch --force-create readme-assets origin/readme-assets
+      - name: Publish production screenshot
+        run: |
+          mkdir -p screenshots
+          cp "$RUNNER_TEMP/repolens-dashboard.png" screenshots/repolens-dashboard.png
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add screenshots/repolens-dashboard.png
+          if git diff --cached --quiet; then
+            echo "Production screenshot is unchanged."
+            exit 0
+          fi
+          git commit -m "docs: capture refreshed production dashboard"
+          git push origin readme-assets
