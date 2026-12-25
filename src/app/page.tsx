@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
+import { useI18n } from "@/lib/i18n";
+import LocaleSwitcher from "@/components/LocaleSwitcher";
 import type { Session } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import GitHubConnectButton from "@/components/GitHubConnectButton";
@@ -173,6 +176,7 @@ export default function Home() {
   | "disconnected"
   | "reconnect";
 
+const { t, locale, formatDate, formatDateTime, formatNumber } = useI18n();
 const [githubStatus, setGithubStatus] =
   useState<GitHubStatus>("loading");
 const [settingsTab, setSettingsTab] = useState<
@@ -311,6 +315,9 @@ useEffect(() => {
   const [recentActivity, setRecentActivity] = useState<ActivityEntry[]>([]);
   const [activityLoading, setActivityLoading] = useState(true);
 const [activityError, setActivityError] = useState("");
+const [activityFilter, setActivityFilter] = useState<"all" | "analysis" | "github">("all");
+const [activitySort, setActivitySort] = useState<"newest" | "oldest">("newest");
+const [activityReload, setActivityReload] = useState(0);
   const [repoError, setRepoError] = useState("");
   const [fileNavigationRequest, setFileNavigationRequest] =
   useState<{
@@ -330,7 +337,7 @@ useEffect(() => {
     try {
       setActivityError("");
 
-      const response = await fetch("/api/github/activity", {
+      const response = await fetch("/api/github/activity?locale=" + locale, {
         cache: "no-store",
       });
 
@@ -338,24 +345,19 @@ useEffect(() => {
 
       if (!response.ok) {
         throw new Error(
-          data.error || "GitHub etkinlikleri yüklenemedi."
+          data.error || "Unable to load GitHub activity."
         );
       }
 
       if (mounted) {
         setRecentActivity((current) => {
-          const localActivities = current.filter(
-            (item) => item.type === "Analysis"
-          );
-
+          const localActivities = current.filter((item) => item.type === "Analysis");
           const githubActivities = (data.activities ?? []).filter(
-            (item: ActivityEntry) =>
-              !localActivities.some(
-                (localItem) => localItem.id === item.id
-              )
+            (item: ActivityEntry) => !localActivities.some((localItem) => localItem.id === item.id)
           );
-
-          return [...localActivities, ...githubActivities].slice(0, 20);
+          return [...localActivities, ...githubActivities]
+            .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+            .slice(0, 20);
         });
       }
     } catch (error) {
@@ -363,7 +365,7 @@ useEffect(() => {
         setActivityError(
           error instanceof Error
             ? error.message
-            : "GitHub etkinlikleri yüklenemedi."
+            : "Unable to load GitHub activity."
         );
       }
     } finally {
@@ -378,7 +380,7 @@ useEffect(() => {
   return () => {
     mounted = false;
   };
-}, []);
+}, [locale, activityReload]);
   useEffect(() => {
     async function loadRepositories() {
       try {
@@ -672,16 +674,25 @@ const dashboardStats: {
   const selectedRepository =
     repositories.find((repository) => repository.id === selectedRepositoryId) ?? null;
 
+  const filteredRecentActivity = recentActivity
+    .filter((item) => activityFilter === "all" ||
+      (activityFilter === "analysis" && item.type === "Analysis") ||
+      (activityFilter === "github" && item.type !== "Analysis"))
+    .sort((a, b) => activitySort === "newest"
+      ? new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      : new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+
   return (
-    <div className="min-h-screen bg-[#10141c] text-[#edf1f7]">
-      <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 flex-col border-r border-[#283241] bg-[#141a24] lg:flex">
-        <div className="flex h-[76px] items-center gap-3 border-b border-[#283241] px-6">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#7595f5]/15 text-[#8ba5ff]">
-            <BrainCircuit size={23} />
-          </div>
-          <div>
-            <h1 className="text-lg font-bold tracking-tight">RepoLens</h1>
-            <p className="text-[11px] text-[#8994a7]">CODE INTELLIGENCE</p>
+    <div className="app-shell min-h-screen bg-[#10141c] text-[#edf1f7]">
+      <aside className="app-sidebar fixed inset-y-0 left-0 z-20 hidden w-64 flex-col border-r border-[#283241] bg-[#141a24] lg:flex">
+        <div className="app-brand flex h-[82px] items-center gap-3 border-b border-[#283241] px-6">
+          <Image src="/brand-mark.png" alt="" width={42} height={42} priority className="app-brand-mark" />
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <h1 className="text-lg font-bold tracking-tight">RepoLens</h1>
+              <span className="version-pill">v0.1.0</span>
+            </div>
+            <p className="text-[10px] tracking-[0.16em] text-[#8994a7]">{t("CODE INTELLIGENCE")}</p>
           </div>
         </div>
 
@@ -706,11 +717,11 @@ const dashboardStats: {
           </button>
         </div>
 
-<nav className="flex-1 space-y-8 overflow-y-auto px-4 py-6">
+<nav className="app-sidebar-nav flex-1 space-y-8 overflow-y-auto px-4 py-6">
   {navigation.map((group) => (
     <div key={group.title}>
       <p className="mb-3 px-3 text-[10px] font-bold tracking-[0.16em] text-[#687589]">
-        {group.title}
+        {t(group.title)}
       </p>
 
       <div className="space-y-1">
@@ -728,7 +739,7 @@ const dashboardStats: {
               }`}
             >
               <Icon size={18} />
-              {item.label}
+              {t(item.label)}
 
               {item.active && (
                 <span className="ml-auto h-1.5 w-1.5 rounded-full bg-[#7595f5]" />
@@ -749,14 +760,33 @@ const dashboardStats: {
     className="mb-3 flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm text-[#8994a7] transition hover:bg-[#202938] hover:text-white"
   >
     <Settings2 size={18} />
-    Settings
+    {t("Settings")}
     <ArrowUpRight size={14} className="ml-auto opacity-50" />
   </button>
 
 </div>
 </aside>
-<main className="min-w-0 lg:ml-64">
-<header className="flex h-[76px] w-full items-center justify-end border-b border-[#283241] px-5 sm:px-8">
+      <nav className="mobile-nav lg:hidden" aria-label="Primary navigation">
+        {navigation.flatMap((group) => group.items).map((item) => {
+          const Icon = item.icon ?? Activity;
+          return (
+            <a key={item.label} href={item.href} className={item.active ? "mobile-nav-item is-active" : "mobile-nav-item"}>
+              <Icon size={17} />
+              <span>{t(item.label)}</span>
+            </a>
+          );
+        })}
+        <button type="button" className="mobile-nav-item" onClick={() => { setSettingsTab("account"); setSettingsOpen(true); }}>
+          <Settings2 size={17} /><span>{t("Settings")}</span>
+        </button>
+      </nav>
+<main className="app-main min-w-0 lg:ml-64">
+<header className="app-topbar flex h-[76px] w-full items-center justify-between border-b border-[#283241] px-5 sm:px-8">
+  <div className="topbar-context hidden md:flex">
+    <span>{t("Workspace overview")}</span>
+    <span className="topbar-separator">/</span>
+    <strong>{t("Dashboard")}</strong>
+  </div>
 
 {settingsOpen && (
   <div
@@ -984,7 +1014,8 @@ const dashboardStats: {
   </div>
 )}
 
-<div className="flex items-center gap-3">
+<div className="flex items-center gap-2 sm:gap-3">
+  <LocaleSwitcher />
 <button
   onClick={() => {
     setSearchQuery("");
@@ -993,37 +1024,35 @@ const dashboardStats: {
   className="hidden h-9 items-center gap-2 rounded-lg border border-[#283241] px-3 text-xs text-[#8994a7] transition hover:border-[#7595f5] hover:bg-[#1b2330] hover:text-white sm:flex"
 >
   <Search size={14} />
-  Search
-  <span className="rounded border border-[#344052] px-1.5 py-0.5 text-[10px]">
-    Ctrl K
-  </span>
+  {t("Search")}
+  <span className="rounded border border-[#344052] px-1.5 py-0.5 text-[10px]">Ctrl K</span>
 </button>
             <GitHubConnectButton />
           </div>
   </header>
 
 
-        <div className="mx-auto max-w-[1500px] space-y-8 p-5 sm:p-8">
+        <div className="app-content mx-auto max-w-[1500px] space-y-8 p-5 sm:p-8">
           {/* Workspace introduction */}
           <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
               <div className="mb-3 flex items-center gap-2 text-xs text-[#8994a7]">
                 <span className="h-2 w-2 rounded-full bg-[#48b99a]" />
-                WORKSPACE OVERVIEW
+                {t("Workspace overview")}
               </div>
 
               <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
-                Welcome to RepoLens
+                {t("Welcome to RepoLens")}
               </h2>
 
               <p className="mt-2 text-sm text-[#8994a7]">
-                Understand your codebase. See the structure behind your code.
+                {t("Understand your codebase. See the structure behind your code.")}
               </p>
             </div>
 
             <div className="flex w-fit items-center gap-2 rounded-lg border border-[#344052] px-4 py-2.5 text-sm text-[#8994a7]">
               <Activity size={16} />
-              {analysisResult ? "Analysis completed" : "No analysis yet"}
+              {analysisResult ? t("Analysis completed") : t("No analysis yet")}
             </div>
           </section>
 
