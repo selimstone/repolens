@@ -2,6 +2,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useI18n } from "@/lib/i18n";
 import {
   AlertTriangle,
   ArrowDownRight,
@@ -103,6 +104,7 @@ export default function ImpactAnalysis({
   nodes,
   edges,
 }: ImpactAnalysisProps) {
+  const { t, formatNumber } = useI18n();
   const [selectedPath, setSelectedPath] = useState(nodes[0]?.path ?? "");
   const [search, setSearch] = useState("");
 
@@ -431,11 +433,11 @@ export default function ImpactAnalysis({
         />
 
         <p className="mt-4 text-sm font-medium text-white">
-          No dependency data available
+          {t("No dependency data available")}
         </p>
 
         <p className="mt-2 text-xs text-[#8994a7]">
-          Run repository analysis to calculate file impact.
+          {t("Run repository analysis to calculate file impact.")}
         </p>
       </div>
     );
@@ -447,7 +449,7 @@ export default function ImpactAnalysis({
       <div className="grid gap-4 lg:grid-cols-[1fr_auto] lg:items-end">
         <div>
           <label className="mb-2 block text-xs font-medium text-[#8994a7]">
-            Select a file to analyze
+            {t("Select a file to analyze")}
           </label>
 
           <div className="relative">
@@ -494,8 +496,8 @@ export default function ImpactAnalysis({
           )}
 
           {impactLevel === "None"
-            ? "No impact detected"
-            : `${impactLevel} impact`}
+            ? t("No impact detected")
+            : t("{level} impact", { level: t(impactLevel) })}
         </div>
       </div>
 
@@ -513,7 +515,7 @@ export default function ImpactAnalysis({
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="rounded border border-[#7595f5]/25 bg-[#7595f5]/10 px-2 py-1 text-[9px] font-bold tracking-wider text-[#a9bcff]">
-                    SELECTED FILE
+                    {t("SELECTED FILE")}
                   </span>
 
                   <span className="text-[10px] text-[#687589]">
@@ -526,7 +528,7 @@ export default function ImpactAnalysis({
                 </p>
 
                 <p className="mt-1 text-xs text-[#8994a7]">
-                  {selectedNode.lines} lines of code · Impact origin
+                  {formatNumber(selectedNode.lines)} {t("lines of code · Impact origin")}
                 </p>
               </div>
 
@@ -542,7 +544,7 @@ export default function ImpactAnalysis({
             <div className="rounded-xl border border-[#283241] bg-[#10141c] p-4">
               <div className="flex items-center gap-2 text-[#8994a7]">
                 <Network size={14} />
-                <p className="text-xs">Total Affected</p>
+                <p className="text-xs">{t("Total Affected")}</p>
               </div>
 
               <p className="mt-3 text-2xl font-bold tabular-nums text-white">
@@ -550,14 +552,14 @@ export default function ImpactAnalysis({
               </p>
 
               <p className="mt-1 text-[10px] text-[#687589]">
-                Dependent files
+                {t("Dependent files")}
               </p>
             </div>
 
             <div className="rounded-xl border border-[#55c2d8]/20 bg-[#172b35]/40 p-4">
               <div className="flex items-center gap-2 text-[#75d7e8]">
                 <Zap size={14} />
-                <p className="text-xs">Direct Impact</p>
+                <p className="text-xs">{t("Direct Impact")}</p>
               </div>
 
               <p className="mt-3 text-2xl font-bold tabular-nums text-[#75d7e8]">
@@ -565,14 +567,14 @@ export default function ImpactAnalysis({
               </p>
 
               <p className="mt-1 text-[10px] text-[#687589]">
-                First-level dependents
+                {t("First-level dependents")}
               </p>
             </div>
 
             <div className="rounded-xl border border-[#e7a64b]/20 bg-[#30291e]/30 p-4">
               <div className="flex items-center gap-2 text-[#e7a64b]">
                 <Layers3 size={14} />
-                <p className="text-xs">Indirect Impact</p>
+                <p className="text-xs">{t("Indirect Impact")}</p>
               </div>
 
               <p className="mt-3 text-2xl font-bold tabular-nums text-[#e7a64b]">
@@ -580,14 +582,14 @@ export default function ImpactAnalysis({
               </p>
 
               <p className="mt-1 text-[10px] text-[#687589]">
-                Further dependents
+                {t("Further dependents")}
               </p>
             </div>
 
             <div className="rounded-xl border border-[#283241] bg-[#10141c] p-4">
               <div className="flex items-center gap-2 text-[#8994a7]">
                 <GitBranch size={14} />
-                <p className="text-xs">Maximum Depth</p>
+                <p className="text-xs">{t("Maximum Depth")}</p>
               </div>
 
               <p className="mt-3 text-2xl font-bold tabular-nums text-white">
@@ -595,7 +597,7 @@ export default function ImpactAnalysis({
               </p>
 
               <p className="mt-1 text-[10px] text-[#687589]">
-                Dependency steps
+                {t("Dependency steps")}
               </p>
             </div>
           </div>
@@ -608,7 +610,10 @@ export default function ImpactAnalysis({
             />
 
             <p className="text-xs leading-5 text-[#aab6ca]">
-              Changing this file may affect{" "}
+              {t("Changing this file may affect {count} other {files}.", {
+                count: formatNumber(impactedFiles.length),
+                files: impactedFiles.length === 1 ? t("file") : t("files"),
+              })}{" "}
               <span className="font-semibold text-white">
                 {impactedFiles.length} other{" "}
                 {impactedFiles.length === 1 ? "file" : "files"}.
@@ -628,29 +633,29 @@ export default function ImpactAnalysis({
                   </div>
 
                   <h4 className="text-sm font-semibold text-white">
-                    Visual Impact Map
+                    {t("Visual Impact Map")}
                   </h4>
                 </div>
 
                 <p className="mt-2 text-xs text-[#8994a7]">
-                  Explore how changes propagate through your codebase.
+                  {t("Explore how changes propagate through your codebase.")}
                 </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
                 <span className="flex items-center gap-1.5 rounded-md border border-[#7595f5]/20 bg-[#7595f5]/5 px-2.5 py-1.5 text-[10px] text-[#a9bcff]">
                   <span className="size-2 rounded-full bg-[#7595f5]" />
-                  Selected
+                  {t("Selected")}
                 </span>
 
                 <span className="flex items-center gap-1.5 rounded-md border border-[#55c2d8]/20 bg-[#55c2d8]/5 px-2.5 py-1.5 text-[10px] text-[#75d7e8]">
                   <span className="size-2 rounded-full bg-[#55c2d8]" />
-                  Direct
+                  {t("Direct")}
                 </span>
 
                 <span className="flex items-center gap-1.5 rounded-md border border-[#e7a64b]/20 bg-[#e7a64b]/5 px-2.5 py-1.5 text-[10px] text-[#e7a64b]">
                   <span className="size-2 rounded-full bg-[#e7a64b]" />
-                  Indirect
+                  {t("Indirect")}
                 </span>
               </div>
             </div>
@@ -659,7 +664,7 @@ export default function ImpactAnalysis({
               <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-between border-b border-[#283241]/70 bg-[#131923]/80 px-4 py-2 backdrop-blur">
                 <div className="flex items-center gap-2 text-[10px] text-[#8994a7]">
                   <span className="size-1.5 animate-pulse rounded-full bg-[#48b99a]" />
-                  Live dependency visualization
+                  {t("Live dependency visualization")}
                 </div>
 
                 <span className="text-[10px] tabular-nums text-[#687589]">
@@ -737,12 +742,11 @@ export default function ImpactAnalysis({
                   </div>
 
                   <p className="mt-5 text-sm font-semibold text-white">
-                    No impact connections
+                    {t("No impact connections")}
                   </p>
 
                   <p className="mt-2 max-w-sm text-xs leading-6 text-[#8994a7]">
-                    This file has no detected dependent files to visualize.
-                    Select another file to explore its impact.
+                    {t("This file has no detected dependent files to visualize. Select another file to explore its impact.")}
                   </p>
                 </div>
               )}
@@ -750,7 +754,7 @@ export default function ImpactAnalysis({
 
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[10px] text-[#687589]">
               <span>
-                Click a node to analyze its impact.
+                {t("Click a node to analyze its impact.")}
               </span>
 
               <button
@@ -762,7 +766,7 @@ export default function ImpactAnalysis({
                 className="flex items-center gap-1.5 rounded-md border border-[#344052] px-2.5 py-1.5 text-[#8994a7] transition hover:border-[#7595f5]/50 hover:text-white"
               >
                 <RotateCcw size={11} />
-                Reset selection
+                {t("Reset selection")}
               </button>
             </div>
           </div>
@@ -772,11 +776,11 @@ export default function ImpactAnalysis({
             <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
               <div>
                 <h4 className="text-sm font-semibold text-white">
-                  Affected Files
+                  {t("Affected Files")}
                 </h4>
 
                 <p className="mt-1 text-xs text-[#8994a7]">
-                  Files that depend on the selected file.
+                  {t("Files that depend on the selected file.")}
                 </p>
               </div>
 
@@ -791,7 +795,7 @@ export default function ImpactAnalysis({
                   onChange={(event) =>
                     setSearch(event.target.value)
                   }
-                  placeholder="Search affected files..."
+                  placeholder={t("Search affected files...")}
                   className="w-full rounded-lg border border-[#344052] bg-[#10141c] py-2 pl-9 pr-3 text-xs text-white outline-none placeholder:text-[#687589] focus:border-[#7595f5] sm:w-64"
                 />
               </div>
@@ -806,14 +810,14 @@ export default function ImpactAnalysis({
 
                 <p className="mt-3 text-sm font-medium text-white">
                   {impactedFiles.length === 0
-                    ? "No dependent files found"
-                    : "No matching files"}
+                    ? t("No dependent files found")
+                    : t("No matching files")}
                 </p>
 
                 <p className="mt-1 text-xs text-[#8994a7]">
                   {impactedFiles.length === 0
-                    ? "No other analyzed files import this file."
-                    : "Try another search term."}
+                    ? t("No other analyzed files import this file.")
+                    : t("Try another search term.")}
                 </p>
               </div>
             ) : (
@@ -841,8 +845,8 @@ export default function ImpactAnalysis({
 
                           <p className="mt-1 text-[11px] text-[#687589]">
                             {file.depth === 1
-                              ? "Directly imports the selected file"
-                              : `${file.depth} dependency steps away`}
+                              ? t("Directly imports the selected file")
+                              : t("{count} dependency steps away", { count: file.depth })}
                           </p>
                         </div>
                       </div>
@@ -854,7 +858,7 @@ export default function ImpactAnalysis({
                             : "border-[#e7a64b]/20 bg-[#e7a64b]/10 text-[#e7a64b]"
                         }`}
                       >
-                        {file.depth === 1 ? "DIRECT" : "INDIRECT"}
+                        {file.depth === 1 ? t("DIRECT") : t("INDIRECT")}
                       </span>
                     </div>
 
@@ -866,7 +870,7 @@ export default function ImpactAnalysis({
 
                       <p className="break-all text-[11px] leading-5 text-[#8994a7]">
                         <span className="text-[#687589]">
-                          Dependency path:{" "}
+                          {t("Dependency path:")}{" "}
                         </span>
 
                         {file.chain
