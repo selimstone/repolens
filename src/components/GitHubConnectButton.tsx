@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { Session } from "@supabase/supabase-js";
 import {
   GitBranch,
   LoaderCircle,
@@ -65,7 +66,7 @@ export default function GitHubConnectButton() {
     const supabase = createClient();
     let mounted = true;
 
-    async function updateConnection(session: any) {
+    async function updateConnection(session: Session | null) {
       if (!mounted) return;
 
       if (!session) {
@@ -84,7 +85,7 @@ export default function GitHubConnectButton() {
       const isGitHub =
         provider === "github" ||
         session.user?.identities?.some(
-          (identity: any) => identity.provider === "github"
+          identity => identity.provider === "github"
         );
 
       if (!isGitHub) {
