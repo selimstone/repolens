@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useI18n } from "@/lib/i18n";
 import type { BundledLanguage } from "shiki";
 import {
   Search,
@@ -324,6 +325,7 @@ export default function FileExplorer({
   demo = false,
   fileNavigationRequest = null,
 }: FileExplorerProps) {
+  const { t, formatNumber } = useI18n();
   const [search, setSearch] = useState("");
   const [expanded, setExpanded] = useState<string[]>([]);
   const [tabs, setTabs] = useState<OpenTab[]>([]);
@@ -711,7 +713,7 @@ export default function FileExplorer({
 
           <div className="min-w-0">
             <h3 className="text-sm font-semibold text-[#edf1f7]">
-              Repository Explorer
+              {t("Repository Explorer")}
             </h3>
             <p className="mt-0.5 truncate text-[11px] text-[#8994a7]">
               {demo ? "Guest Preview · Example Project" : `${owner}/${repo}`}
@@ -721,21 +723,21 @@ export default function FileExplorer({
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="rounded-lg border border-[#283241] bg-[#10141c] px-3 py-2">
-            <p className="text-[10px] text-[#687589]">Files</p>
+            <p className="text-[10px] text-[#687589]">{t("Files")}</p>
             <p className="mt-0.5 text-sm font-semibold tabular-nums text-[#edf1f7]">
               {totalFiles}
             </p>
           </div>
 
           <div className="rounded-lg border border-[#283241] bg-[#10141c] px-3 py-2">
-            <p className="text-[10px] text-[#687589]">Analyzed</p>
+            <p className="text-[10px] text-[#687589]">{t("Analyzed")}</p>
             <p className="mt-0.5 text-sm font-semibold tabular-nums text-[#8ba5ff]">
               {analyzedCount}
             </p>
           </div>
 
           <div className="rounded-lg border border-[#283241] bg-[#10141c] px-3 py-2">
-            <p className="text-[10px] text-[#687589]">Folders</p>
+            <p className="text-[10px] text-[#687589]">{t("Folders")}</p>
             <p className="mt-0.5 text-sm font-semibold tabular-nums text-[#edf1f7]">
               {folderCount}
             </p>
@@ -755,7 +757,7 @@ export default function FileExplorer({
 
               <button
                 onClick={() => setSidebarOpen(false)}
-                title="Hide sidebar"
+                title={t("Hide sidebar")}
                 className="rounded p-1.5 text-[#687589] transition hover:bg-[#202938] hover:text-white"
               >
                 <PanelLeftClose size={14} />
@@ -769,7 +771,7 @@ export default function FileExplorer({
                 <input
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Find a file..."
+                  placeholder={t("Find a file...")}
                   className="w-full min-w-0 bg-transparent text-xs text-white outline-none placeholder:text-[#687589]"
                 />
 
@@ -807,7 +809,7 @@ export default function FileExplorer({
             <div className="shrink-0 border-t border-[#283241] px-3 py-3">
               <div className="flex items-center gap-2 text-[10px] text-[#687589]">
                 <span className="size-1.5 rounded-full bg-[#48b99a]" />
-                {demo ? "Demo preview" : "Repository loaded"}
+                {demo ? "Demo preview" : "{t("Repository loaded")}"}
               </div>
             </div>
           </aside>
@@ -821,7 +823,7 @@ export default function FileExplorer({
               {!sidebarOpen && (
                 <button
                   onClick={() => setSidebarOpen(true)}
-                  title="Show sidebar"
+                  title={t("Show sidebar")}
                   className="rounded p-1.5 text-[#8994a7] transition hover:bg-[#202938] hover:text-white"
                 >
                   <PanelLeftOpen size={15} />
@@ -844,7 +846,7 @@ export default function FileExplorer({
                 className="ml-3 flex shrink-0 items-center gap-1.5 rounded-md border border-[#344052] px-2.5 py-1.5 text-[10px] text-[#aeb9ca] transition hover:border-[#7595f5]/50 hover:bg-[#202938] disabled:opacity-40"
               >
                 {copied ? <Check size={12} /> : <Copy size={12} />}
-                {copied ? "Copied" : "Copy"}
+                {copied ? t("Copied") : t("Copy")}
               </button>
             )}
           </div>
@@ -881,7 +883,7 @@ export default function FileExplorer({
 
                     <button
                       onClick={() => closeTab(tab.path)}
-                      title="Close tab"
+                      title={t("Close tab")}
                       className="shrink-0 rounded p-0.5 text-[#687589] opacity-0 transition hover:bg-[#283241] hover:text-white group-hover:opacity-100"
                     >
                       <X size={12} />
