@@ -64,6 +64,26 @@ const languageCache = new Map<
   Promise<Language>
 >();
 
+async function mapWithConcurrency<T, R>(
+  items: T[],
+  concurrency: number,
+  mapper: (item: T) => Promise<R>
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let nextIndex = 0;
+  const workerCount = Math.min(Math.max(1, concurrency), items.length);
+  await Promise.all(
+    Array.from({ length: workerCount }, async () => {
+      while (true) {
+        const index = nextIndex++;
+        if (index >= items.length) return;
+        results[index] = await mapper(items[index]);
+      }
+    })
+  );
+  return results;
+}
+
 function getExtension(filePath: string): string {
   const fileName = filePath.split(/[\\/]/).pop() ?? filePath;
   const dotIndex = fileName.lastIndexOf(".");
@@ -113,22 +133,11 @@ async function getParserLanguage(
         `tree-sitter-${name}.wasm`
       );
 
-      console.log("WASM FILESYSTEM LOAD:", {
-        language: name,
-        wasmPath,
-      });
-
       const wasmBuffer = await readFile(wasmPath);
 
       const language = await Language.load(
         new Uint8Array(wasmBuffer)
       );
-
-      console.log("WASM GRAMMAR LOADED:", {
-        requested: name,
-        actual: language.name,
-        abiVersion: language.abiVersion,
-      });
 
       if (language.name && language.name !== name) {
         throw new Error(
@@ -139,8 +148,11 @@ async function getParserLanguage(
       return language;
     })();
 
-    languageCache.set(name, loadPromise);
-    languagePromise = loadPromise;
+    languagePromise = loadPromise.catch((error) => {
+      languageCache.delete(name);
+      throw error;
+    });
+    languageCache.set(name, languagePromise);
   }
 
   return languagePromise;
@@ -339,47 +351,49 @@ function extractImports(
 /* -------------------------------- */
 
 
-function calculateComplexity(
-  rootNode: SyntaxNode
-): number {
+const FUNCTION_SCOPE_TYPES = new Set([
+  "function_definition",
+  "function_declaration",
+  "method_declaration",
+  "method_definition",
+  "constructor_declaration",
+  "function_item",
+  "closure_expression",
+  "lambda_expression",
+]);
+
+function calculateScopeComplexity(scope: SyntaxNode): number {
   let complexity = 1;
-
   function visit(node: SyntaxNode) {
-    // Python, Java ve Go kontrol akışı düğümleri
-    if (COMPLEXITY_TYPES.has(node.type)) {
-      complexity++;
+    if (node !== scope && FUNCTION_SCOPE_TYPES.has(node.type)) return;
+    if (COMPLEXITY_TYPES.has(node.type)) complexity++;
+    if (node.type === "boolean_operator") complexity++;
+    if (node.type === "binary_expression" || node.type === "logical_expression") {
+      const logicalOperators = node.text.match(/&&|\|\||\?\?/g);
+      if (logicalOperators) complexity += logicalOperators.length;
     }
-
-    // Python: and / or operatörleri
-    if (node.type === "boolean_operator") {
-      complexity++;
-    }
-
-    // Java ve Go: &&, || gibi mantıksal operatörler
-    if (
-      node.type === "binary_expression" ||
-      node.type === "logical_expression"
-    ) {
-      const logicalOperators =
-        node.text.match(/&&|\|\||\?\?/g);
-
-      if (logicalOperators) {
-        complexity += logicalOperators.length;
-      }
-    }
-
     for (let index = 0; index < node.childCount; index++) {
       const child = node.child(index);
-
-      if (child) {
-        visit(child);
-      }
+      if (child) visit(child);
     }
   }
-
-  visit(rootNode);
-
+  visit(scope);
   return complexity;
+}
+
+function calculateComplexity(rootNode: SyntaxNode): number {
+  let maximum = calculateScopeComplexity(rootNode);
+  function visit(node: SyntaxNode) {
+    if (FUNCTION_SCOPE_TYPES.has(node.type)) {
+      maximum = Math.max(maximum, calculateScopeComplexity(node));
+    }
+    for (let index = 0; index < node.childCount; index++) {
+      const child = node.child(index);
+      if (child) visit(child);
+    }
+  }
+  visit(rootNode);
+  return maximum;
 }
 
 /* -------------------------------- */
@@ -463,8 +477,7 @@ export async function analyzePolyglotFiles(
     )
   );
 
-  return Promise.all(
-    supportedFiles.map(async (file) => {
+  return mapWithConcurrency(supportedFiles, 4, async (file) => {
       const languageName =
         LANGUAGE_EXTENSIONS[getExtension(file.path)];
 
@@ -511,28 +524,6 @@ const classes = countNodes(rootNode, [
 
           const complexity = calculateComplexity(rootNode);
 
-          console.log("POLYGLOT ANALYSIS DEBUG:", {
-            file: file.path,
-            language: languageName,
-            grammar: language.name,
-            contentLength: file.content.length,
-            rootType: rootNode.type,
-            childCount: rootNode.childCount,
-            functions,
-            classes,
-            imports,
-            complexity,
-            parseErrors,
-          });
-
-          if (parseErrors.length > 0) {
-            console.error("POLYGLOT PARSER ERROR:", {
-              file: file.path,
-              language: languageName,
-              errors: parseErrors,
-            });
-          }
-
           return {
             path: file.path,
             language: languageName,
@@ -553,6 +544,5 @@ const classes = countNodes(rootNode, [
       } finally {
         parser.delete();
       }
-    })
-  );
+  });
 }
