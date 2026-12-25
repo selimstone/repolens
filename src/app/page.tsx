@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import Image from "next/image";
 import { useI18n } from "@/lib/i18n";
 import LocaleSwitcher from "@/components/LocaleSwitcher";
@@ -295,21 +296,29 @@ useEffect(() => {
   const [savingRepositoryId, setSavingRepositoryId] = useState<number | null>(null);
   const [selectionError, setSelectionError] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const settingsDialogRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
-  if (!settingsOpen) return;
+    if (!settingsOpen) return;
 
-  const handleEscape = (event: KeyboardEvent) => {
-    if (event.key === "Escape") {
-      setSettingsOpen(false);
-    }
-  };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
 
-  window.addEventListener("keydown", handleEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [settingsOpen]);
 
-  return () => {
-    window.removeEventListener("keydown", handleEscape);
-  };
-}, [settingsOpen]);
+  useEffect(() => {
+    if (!settingsOpen) return;
+
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    settingsDialogRef.current?.focus();
+
+    return () => {
+      previouslyFocused?.focus?.();
+    };
+  }, [settingsOpen]);
   const [loadingRepos, setLoadingRepos] = useState(true);
   const [recentActivity, setRecentActivity] = useState<ActivityEntry[]>([]);
   const [activityLoading, setActivityLoading] = useState(true);
@@ -436,13 +445,21 @@ useEffect(() => {
 }, []);
   useEffect(() => {
   function handleKeyDown(event: KeyboardEvent) {
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+    if (
+      (event.ctrlKey || event.metaKey) &&
+      event.key.toLowerCase() === "k" &&
+      !settingsOpen
+    ) {
       event.preventDefault();
       setSearchOpen((current) => !current);
     }
 
     if (event.key === "Escape") {
-      setSearchOpen(false);
+      if (searchOpen) {
+        setSearchOpen(false);
+      } else if (settingsOpen) {
+        setSettingsOpen(false);
+      }
     }
   }
 
@@ -451,7 +468,7 @@ useEffect(() => {
   return () => {
     window.removeEventListener("keydown", handleKeyDown);
   };
-}, []);
+}, [searchOpen, settingsOpen]);
   async function selectRepository(repo: Repository) {
   setSavingRepositoryId(repo.id);
   setSelectionError("");
@@ -791,19 +808,46 @@ const dashboardStats: {
     <strong>{t("Dashboard")}</strong>
   </div>
 
-{settingsOpen && (
+{settingsOpen && typeof document !== "undefined" && createPortal(
   <div
-    className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
-    onClick={() => setSettingsOpen(false)}
+    className="settings-backdrop fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto p-3 backdrop-blur-sm sm:p-6"
+    role="presentation"
+    onClick={(event) => {
+      if (event.target === event.currentTarget) setSettingsOpen(false);
+    }}
   >
     <div
-      className="flex max-h-[85vh] w-full max-w-4xl overflow-hidden rounded-2xl border border-[#283241] bg-[#171d28] shadow-2xl"
+      ref={settingsDialogRef}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="settings-dialog-title"
+      tabIndex={-1}
+      className="settings-dialog flex min-h-0 max-h-[calc(100dvh-24px)] w-full max-w-4xl overflow-hidden rounded-2xl border shadow-2xl sm:max-h-[88vh]"
       onClick={(event) => event.stopPropagation()}
+      onKeyDown={(event) => {
+        if (event.key !== "Tab") return;
+        const focusable = event.currentTarget.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        );
+        if (focusable.length === 0) {
+          event.preventDefault();
+          return;
+        }
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }}
     >
       {/* Sidebar */}
-      <div className="hidden w-60 shrink-0 border-r border-[#283241] bg-[#131923] p-5 sm:block">
+      <div className="settings-sidebar hidden w-60 shrink-0 border-r p-5 sm:flex sm:flex-col">
         <div className="mb-8">
-          <h2 className="text-lg font-semibold text-white">{t("Settings")}</h2>
+          <h2 id="settings-dialog-title" className="text-lg font-semibold text-white">{t("Settings")}</h2>
           <p className="mt-1 text-xs text-[#8994a7]">
               {t("Public and private repositories from your GitHub account.")}
           </p>
@@ -847,9 +891,9 @@ const dashboardStats: {
       </div>
 
       {/* Content */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-[#283241] px-6 py-5">
+        <div className="settings-header flex shrink-0 items-center justify-between border-b px-4 py-4 sm:px-6 sm:py-5">
           <div>
             <h3 className="text-base font-semibold text-white">
               {settingsTab === "account" ? t("Account") : t("Application")}
@@ -870,7 +914,7 @@ const dashboardStats: {
         </div>
 
         {/* Settings Content */}
-        <div className="flex-1 overflow-y-auto p-6">
+        <div className="settings-content min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-6">
           {/* Mobile Navigation */}
           <div className="mb-5 grid grid-cols-2 gap-2 sm:hidden">
             {[
@@ -1013,7 +1057,8 @@ const dashboardStats: {
         </div>
       </div>
     </div>
-  </div>
+  </div>,
+  document.body
 )}
 
 <div className="flex items-center gap-2 sm:gap-3">
