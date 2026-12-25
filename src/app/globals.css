@@ -395,3 +395,26 @@ pre, code { font-variant-ligatures: none; }
   .mobile-nav-item.is-active { color: #d4e4fa; background: rgba(124,163,219,.16); }
   .app-content { padding-bottom: 112px !important; }
 }
+
+
+.github-connect > button {
+  min-height: 42px;
+  border-radius: 12px !important;
+  border-color: rgba(126, 151, 181, .32) !important;
+  background: linear-gradient(145deg, rgba(48, 63, 81, .92), rgba(38, 51, 67, .92)) !important;
+  color: #e2ebf5 !important;
+  box-shadow: 0 7px 18px rgba(2, 8, 15, .12);
+}
+.github-connect > button:hover {
+  border-color: rgba(147, 181, 226, .58) !important;
+  background: linear-gradient(145deg, rgba(57, 78, 102, .96), rgba(43, 61, 82, .96)) !important;
+}
+.github-connect > div[class*="absolute"] {
+  border-color: rgba(125, 151, 181, .32) !important;
+  background: rgba(33, 45, 59, .98) !important;
+  backdrop-filter: blur(24px);
+}
+@media (max-width: 420px) {
+  .mobile-nav-item { font-size: 8px; }
+  .github-connect > button { padding-left: 9px !important; padding-right: 9px !important; gap: 7px !important; }
+}
