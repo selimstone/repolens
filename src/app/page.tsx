@@ -1556,6 +1556,16 @@ const dashboardStats: {
       </p>
     </div>
     <div className="activity-toolbar">
+      <button
+        type="button"
+        onClick={() => {
+          setActivityLoading(true);
+          setActivityReload((value) => value + 1);
+        }}
+        className="activity-refresh"
+      >
+        {t("Refresh")}
+      </button>
       <label className="sr-only" htmlFor="activity-filter">{t("Filter activity")}</label>
       <select id="activity-filter" value={activityFilter} onChange={(event) => setActivityFilter(event.target.value as "all" | "analysis" | "github")}>
         <option value="all">{t("All activity")}</option>
