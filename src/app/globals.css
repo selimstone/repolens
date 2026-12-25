@@ -274,3 +274,66 @@ pre, code { font-variant-ligatures: none; }
   .locale-trigger { gap: 5px; }
   .app-content section[id="repositories"] .grid { grid-template-columns: minmax(0, 1fr) !important; }
 }
+
+
+/* Recent Activity: compact filters and event hierarchy */
+.activity-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.activity-toolbar select {
+  min-width: 126px;
+  min-height: 36px;
+  padding: 0 30px 0 11px;
+  border: 1px solid rgba(115, 139, 166, .28);
+  border-radius: 10px;
+  background: #263342;
+  color: #d7e3f0;
+  font-size: 11px;
+  font-weight: 600;
+  outline: none;
+  cursor: pointer;
+}
+.activity-toolbar select:hover { border-color: rgba(144, 178, 226, .55); }
+.activity-count {
+  min-width: 24px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 7px;
+  border: 1px solid rgba(126, 158, 199, .25);
+  border-radius: 999px;
+  background: rgba(116, 154, 209, .13);
+  color: #b6cbe6;
+  font-size: 10px;
+  font-weight: 750;
+}
+.app-content .activity-toolbar select,
+.app-content input,
+.app-content select,
+.app-content textarea {
+  background-color: #222f3d;
+  border-color: rgba(118, 144, 173, .32);
+}
+.app-content .activity-toolbar select:focus,
+.app-content input:focus,
+.app-content select:focus,
+.app-content textarea:focus {
+  border-color: #8eb6e6;
+  box-shadow: 0 0 0 3px rgba(122, 164, 220, .16);
+}
+.app-content .border-dashed {
+  border-color: rgba(122, 150, 182, .36) !important;
+  background: rgba(35, 46, 60, .46);
+}
+.app-content .rounded-xl, .app-content .rounded-2xl {
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+.app-content button:not(:disabled):active { transform: translateY(1px); }
+@media (max-width: 640px) {
+  .activity-toolbar { width: 100%; }
+  .activity-toolbar select { flex: 1; min-width: 0; }
+}
