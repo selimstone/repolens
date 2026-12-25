@@ -2,6 +2,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
+import { useI18n } from "@/lib/i18n";
 import type { Session } from "@supabase/supabase-js";
 import {
   GitBranch,
@@ -25,6 +27,7 @@ type ConnectionStatus =
   | "error";
 
 export default function GitHubConnectButton() {
+  const { t } = useI18n();
   const [status, setStatus] = useState<ConnectionStatus>("loading");
   const [username, setUsername] = useState("");
   const [avatar, setAvatar] = useState("");
@@ -240,7 +243,7 @@ export default function GitHubConnectButton() {
         className="flex items-center gap-2 rounded-xl border border-[#283241] bg-[#171d28] px-4 py-2.5 text-xs text-[#8994a7]"
       >
         <LoaderCircle size={15} className="animate-spin" />
-        Checking...
+        {t("Checking...")}
       </button>
     );
   }
@@ -259,9 +262,12 @@ export default function GitHubConnectButton() {
         >
           <div className="relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[#344052] bg-[#25334d]">
             {avatar ? (
-              <img
+              <Image
                 src={avatar}
-                alt={`${username} GitHub avatar`}
+                alt={t("GitHub User")}
+                width={36}
+                height={36}
+                unoptimized
                 className="h-full w-full object-cover"
                 referrerPolicy="no-referrer"
               />
@@ -278,7 +284,7 @@ export default function GitHubConnectButton() {
             </p>
             <p className="mt-0.5 flex items-center gap-1 text-[10px] text-[#48b99a]">
               <CheckCircle2 size={10} />
-              GitHub connected
+              {t("GitHub connected")}
             </p>
           </div>
 
@@ -296,9 +302,12 @@ export default function GitHubConnectButton() {
               <div className="flex items-center gap-3">
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#344052] bg-[#25334d]">
                   {avatar ? (
-                    <img
+                    <Image
                       src={avatar}
-                      alt="GitHub profile"
+                      alt={t("GitHub profile")}
+                      width={44}
+                      height={44}
+                      unoptimized
                       className="h-full w-full object-cover"
                       referrerPolicy="no-referrer"
                     />
@@ -313,7 +322,7 @@ export default function GitHubConnectButton() {
                   </p>
                   <p className="mt-1 flex items-center gap-1 text-[10px] text-[#48b99a]">
                     <span className="h-1.5 w-1.5 rounded-full bg-[#48b99a]" />
-                    Connected account
+                    {t("Connected Account")}
                   </p>
                 </div>
               </div>
@@ -328,7 +337,7 @@ export default function GitHubConnectButton() {
                 className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-xs text-[#c4ccda] transition hover:bg-[#202938] hover:text-white"
               >
                 <GitBranch size={16} />
-                View GitHub profile
+                {t("View GitHub profile")}
                 <ExternalLink size={12} className="ml-auto text-[#687589]" />
               </a>
 
@@ -343,7 +352,7 @@ export default function GitHubConnectButton() {
                 ) : (
                   <RefreshCw size={16} />
                 )}
-                Reconnect GitHub
+                {t("Reconnect GitHub")}
               </button>
 
               <div className="my-1 border-t border-[#283241]" />
@@ -359,7 +368,7 @@ export default function GitHubConnectButton() {
                 ) : (
                   <Unplug size={16} />
                 )}
-                Disconnect GitHub
+                {t("Disconnect GitHub")}
               </button>
             </div>
           </div>
@@ -368,7 +377,7 @@ export default function GitHubConnectButton() {
         {errorMessage && (
           <p className="absolute right-0 top-full mt-2 flex w-64 items-center gap-1 text-[10px] text-[#e17887]">
             <AlertCircle size={12} />
-            {errorMessage}
+            {t(errorMessage)}
           </p>
         )}
       </div>
@@ -396,18 +405,18 @@ export default function GitHubConnectButton() {
         )}
 
         {loading
-          ? "Connecting..."
+          ? t("Connecting...")
           : status === "reconnect"
-            ? "Reconnect GitHub"
+            ? t("Reconnect GitHub")
             : status === "error"
-              ? "Retry connection"
-              : "Connect GitHub"}
+              ? t("Retry connection")
+              : t("Connect GitHub")}
       </button>
 
       {errorMessage && (
         <p className="flex max-w-64 items-center gap-1 text-[10px] text-[#e17887]">
           <AlertCircle size={12} />
-          {errorMessage}
+          {t(errorMessage)}
         </p>
       )}
     </div>
