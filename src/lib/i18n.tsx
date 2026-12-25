@@ -376,14 +376,13 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    try {
-      const stored = window.localStorage.getItem(storageKey);
+    const stored = window.localStorage.getItem(storageKey);
+    Promise.resolve().then(() => {
       if (stored === "en" || stored === "tr" || stored === "de" || stored === "fr") {
         setLocaleState(stored);
       }
-    } finally {
       setReady(true);
-    }
+    });
   }, []);
 
   useEffect(() => {
