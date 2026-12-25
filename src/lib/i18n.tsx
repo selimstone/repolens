@@ -180,7 +180,6 @@ const dictionaries: Record<Exclude<Locale, "en">, Record<string, string>> = {
 const extraTranslations: Record<Exclude<Locale, "en">, Record<string, string>> = {
   tr: {
     "Repository": "Depo",
-    "File": "Dosya",
     "Component": "Bileşen",
     "Guest Preview · Example Project": "Misafir önizlemesi · Örnek proje",
     "Explorer": "Gezgin",
@@ -193,7 +192,6 @@ const extraTranslations: Record<Exclude<Locale, "en">, Record<string, string>> =
     "Parsed": "Ayrıştırıldı",
     "Branch": "Dal",
     "Showing": "Gösterilen",
-    "connections": "bağlantı",
     "outgoing": "giden",
     "incoming": "gelen",
     "Explore files and their dependencies.": "Dosyaları ve bağımlılıklarını keşfedin.",
