@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   AlertTriangle,
   ArrowDownRight,
@@ -15,7 +15,6 @@ import {
   Layers3,
   Network,
   RotateCcw,
-  ZoomIn,
   Activity,
 } from "lucide-react";
 
@@ -104,7 +103,7 @@ export default function ImpactAnalysis({
   nodes,
   edges,
 }: ImpactAnalysisProps) {
-  const [selectedPath, setSelectedPath] = useState("");
+  const [selectedPath, setSelectedPath] = useState(nodes[0]?.path ?? "");
   const [search, setSearch] = useState("");
 
   const selectedNode =
@@ -112,17 +111,6 @@ export default function ImpactAnalysis({
       (node) =>
         node.path === selectedPath || node.id === selectedPath
     ) ?? nodes[0];
-
-  useEffect(() => {
-    if (!selectedNode) {
-      setSelectedPath("");
-      return;
-    }
-
-    if (selectedPath !== selectedNode.path) {
-      setSelectedPath(selectedNode.path);
-    }
-  }, [selectedNode, selectedPath]);
 
   const impactedFiles = useMemo(() => {
     if (!selectedNode) return [];
@@ -433,11 +421,6 @@ export default function ImpactAnalysis({
         : impactLevel === "Low"
           ? "text-[#48b99a] bg-[#48b99a]/10 border-[#48b99a]/20"
           : "text-[#8994a7] bg-[#8994a7]/10 border-[#344052]";
-
-  function resetView() {
-    setSearch("");
-    setSelectedPath(nodes[0]?.path ?? "");
-  }
 
   if (nodes.length === 0) {
     return (
