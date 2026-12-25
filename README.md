@@ -1,6 +1,8 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/selimstone/repolens/readme-assets/screenshots/repolens-dashboard.png" alt="Latest RepoLens production dashboard with the graphite theme, repository explorer, analysis workspace and recent activity" width="100%" />
+  <img src="https://raw.githubusercontent.com/selimstone/repolens/readme-assets/screenshots/repolens-dashboard.png" alt="Latest screenshot captured from the live RepoLens production dashboard" width="100%" />
 </p>
+
+<p align="center"><sub>Live production interface · screenshot refreshed automatically after successful main-branch CI</sub></p>
 
 <h1 align="center">RepoLens</h1>
 
@@ -30,6 +32,7 @@ The application combines a multi-language static analyzer with interactive visua
 ## Features
 
 - **GitHub workspace** — connect a GitHub account, browse accessible repositories and save the selected repository.
+- **Global Search / Command Palette** — quickly find repositories, files and components from anywhere in the workspace. Open it with `Ctrl+K`, navigate results with the arrow keys, press `Enter` to open a result or `Escape` to close it.
 - **Repository analysis** — inspect supported source files, imports, functions, classes, components, syntax errors and code-health indicators.
 - **Architecture Explorer** — navigate an interactive dependency graph, search files and distinguish connected from isolated nodes.
 - **File Explorer** — explore a folder-first repository tree, search paths, expand and collapse folders, open multiple files in editor tabs, switch between tabs and copy syntax-highlighted content.
@@ -40,6 +43,10 @@ The application combines a multi-language static analyzer with interactive visua
 - **Responsive Settings** — manage account and application preferences in a modal with keyboard focus handling, background scroll control and `Escape` dismissal.
 - **Persistent preferences** — keep the chosen repository and interface language across visits.
 - **Responsive workspace** — use the same dashboard on desktop, tablet and mobile.
+
+## Screenshots
+
+The dashboard image at the top of this README is captured from the live production application. A GitHub Actions workflow verifies the production URL and refreshes the image on the `readme-assets` branch after the `main` branch CI workflow succeeds. Updating this documentation or its screenshot does not require manually starting a Vercel deployment.
 
 ## Supported languages
 
