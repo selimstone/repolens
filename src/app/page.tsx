@@ -1098,12 +1098,12 @@ const dashboardStats: {
     <div>
       <h3 className="text-lg font-semibold">Your Repositories</h3>
       <p className="mt-1 text-xs text-[#8994a7]">
-        Configure your RepoLens workspace.
+        {t("Configure your RepoLens workspace.")}
       </p>
     </div>
 
     <span className="rounded-lg border border-[#283241] bg-[#171d28] px-3 py-1.5 text-xs text-[#8994a7]">
-      {repositories.length} repositories
+      {t("{count} repositories", { count: formatNumber(repositories.length) })}
     </span>
   </div>
 
@@ -1115,7 +1115,7 @@ const dashboardStats: {
 
   {loadingRepos ? (
     <div className="rounded-xl border border-[#283241] bg-[#171d28] p-8 text-center text-sm text-[#8994a7]">
-      Loading repositories...
+      {t("Loading repositories...")}
     </div>
   ) : repoError ? (
     <div className="rounded-xl border border-[#e17887]/30 bg-[#e17887]/5 p-6 text-sm text-[#e17887]">
@@ -1123,7 +1123,7 @@ const dashboardStats: {
     </div>
   ) : repositories.length === 0 ? (
     <div className="rounded-xl border border-dashed border-[#344052] p-8 text-center text-sm text-[#8994a7]">
-      No repositories found.
+      {t("No repositories found.")}
     </div>
   ) : (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -1421,7 +1421,7 @@ const dashboardStats: {
     </div>
 
     <p className="mt-2 text-xs text-[#8994a7]">
-      Browse your repository and inspect source code.
+      {t("Browse your repository and inspect source code.")}
     </p>
   </div>
 
