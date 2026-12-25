@@ -401,7 +401,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
   const setLocale = useCallback((nextLocale: Locale) => setLocaleState(nextLocale), []);
   const t = useCallback((key: string, values?: Record<string, string | number>) => {
-    let output = locale === "en" ? key : translations[locale][key] ?? extraTranslations[locale][key] ?? key;
+    let output = locale === "en" ? key : dictionaries[locale][key] ?? extraTranslations[locale][key] ?? key;
     if (values) {
       for (const [name, value] of Object.entries(values)) {
         output = output.replaceAll("{" + name + "}", String(value));
