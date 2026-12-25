@@ -253,37 +253,39 @@ function resolveJavaImport(
   specifier: string,
   filePaths: Set<string>
 ): string[] {
+  const isWildcardImport = specifier.trim().endsWith(".*");
   const normalized = specifier
     .replace(/^static\s+/, "")
     .replace(/\s+/g, "")
     .replace(/\.\*$/, "");
-
   if (!normalized) return [];
 
-  const parts = normalized.split(".");
   const candidates: string[] = [];
-
-  for (let index = parts.length; index > 0; index--) {
-    const candidate = `${parts.slice(0, index).join("/")}.java`;
-
-    if (filePaths.has(candidate)) {
-      candidates.push(candidate);
-    }
-  }
-
-  if (specifier.trim().endsWith(".*")) {
+  if (isWildcardImport) {
     const directory = normalized.replace(/\./g, "/");
-
     for (const filePath of filePaths) {
-      if (
-        filePath.endsWith(".java") &&
-        getDirectory(filePath) === directory
-      ) {
+      const fileDirectory = getDirectory(filePath);
+      if (filePath.endsWith(".java") &&
+          (fileDirectory === directory || fileDirectory.endsWith(`/${directory}`))) {
         candidates.push(filePath);
       }
     }
+    return [...new Set(candidates)];
   }
 
+  const parts = normalized.split(".");
+  // Java sources can live below src/main/java or src/test/java.
+  for (let index = parts.length; index > 0; index--) {
+    const candidate = `${parts.slice(0, index).join("/")}.java`;
+    const matches = [...filePaths].filter((filePath) =>
+      filePath.endsWith(".java") &&
+      (filePath === candidate || filePath.endsWith(`/${candidate}`))
+    );
+    if (matches.length > 0) {
+      candidates.push(...matches);
+      break;
+    }
+  }
   return [...new Set(candidates)];
 }
 
@@ -322,63 +324,36 @@ function resolveRustImport(
   filePaths: Set<string>
 ): string[] {
   const normalizedImporter = normalizePath(importer);
-  const importerParts = normalizedImporter.split("/");
-  const fileName = importerParts.pop() ?? "";
+  const importerDirectory = getDirectory(normalizedImporter).split("/").filter(Boolean);
+  const fileName = normalizedImporter.split("/").pop() ?? "";
+  const fileStem = fileName.replace(/\.rs$/i, "");
+  const srcIndex = importerDirectory.lastIndexOf("src");
+  const crateRoot = srcIndex >= 0 ? importerDirectory.slice(0, srcIndex + 1) : importerDirectory;
+  const currentModulePath =
+    fileName === "mod.rs" || fileStem === "main" || fileStem === "lib"
+      ? importerDirectory
+      : [...importerDirectory, fileStem];
 
-  let baseParts = importerParts;
-
-  // src/foo.rs içinden super::bar,
-  // src/foo/mod.rs içinden super::bar
-  if (fileName !== "mod.rs") {
-    baseParts = baseParts.slice(0, -1);
-  }
-
-  let modulePath: string[] = [];
-
+  let modulePath: string[];
   if (specifier.startsWith("crate::")) {
-    const crateRoot = [...baseParts];
-
-    // src/main.rs, src/lib.rs veya src/mod.rs
-    // crate kökü olarak src dizinini kullanır.
-    modulePath = [
-      ...crateRoot,
-      ...specifier.slice("crate::".length).split("::"),
-    ];
+    modulePath = [...crateRoot, ...specifier.slice("crate::".length).split("::")];
   } else if (specifier.startsWith("self::")) {
-    modulePath = [
-      ...baseParts,
-      ...specifier.slice("self::".length).split("::"),
-    ];
+    modulePath = [...currentModulePath, ...specifier.slice("self::".length).split("::")];
   } else if (specifier.startsWith("super::")) {
-    const parentParts = [...baseParts];
-    parentParts.pop();
-
-    modulePath = [
-      ...parentParts,
-      ...specifier.slice("super::".length).split("::"),
-    ];
+    modulePath = [...currentModulePath.slice(0, -1), ...specifier.slice("super::".length).split("::")];
   } else if (specifier.startsWith("mod:")) {
-    modulePath = [
-      ...baseParts,
-      specifier.slice(4),
-    ];
+    modulePath = [...currentModulePath, specifier.slice(4)];
   } else {
-    // Dış crate veya standart kütüphane.
     return [];
   }
 
-  const normalizedModule = normalizePath(
-    modulePath.filter(Boolean).join("/")
-  );
-
-  const candidates = [
-    `${normalizedModule}.rs`,
-    `${normalizedModule}/mod.rs`,
-  ];
-
-  return candidates.filter((candidate) =>
-    filePaths.has(candidate)
-  );
+  const cleanParts = modulePath.filter(Boolean);
+  for (let length = cleanParts.length; length > 0; length--) {
+    const module = normalizePath(cleanParts.slice(0, length).join("/"));
+    const matches = [`${module}.rs`, `${module}/mod.rs`].filter((candidate) => filePaths.has(candidate));
+    if (matches.length > 0) return matches;
+  }
+  return [];
 }
 
 function getGoModulePath(files: SourceFileInput[]): string {
@@ -420,10 +395,24 @@ function resolvePolyglotImport(
       return [];
   }
 }
-function calculateComplexity(source: ts.SourceFile): number {
+function isFunctionScope(node: ts.Node): boolean {
+  return (
+    ts.isFunctionDeclaration(node) ||
+    ts.isMethodDeclaration(node) ||
+    ts.isConstructorDeclaration(node) ||
+    ts.isGetAccessorDeclaration(node) ||
+    ts.isSetAccessorDeclaration(node) ||
+    ts.isArrowFunction(node) ||
+    ts.isFunctionExpression(node)
+  );
+}
+
+function calculateScopeComplexity(scope: ts.Node): number {
   let complexity = 1;
 
   function visit(node: ts.Node) {
+    if (node !== scope && isFunctionScope(node)) return;
+
     if (
       ts.isIfStatement(node) ||
       ts.isForStatement(node) ||
@@ -446,7 +435,6 @@ function calculateComplexity(source: ts.SourceFile): number {
 
     if (ts.isBinaryExpression(node)) {
       const operator = node.operatorToken.kind;
-
       if (
         operator === ts.SyntaxKind.AmpersandAmpersandToken ||
         operator === ts.SyntaxKind.BarBarToken ||
@@ -459,9 +447,20 @@ function calculateComplexity(source: ts.SourceFile): number {
     ts.forEachChild(node, visit);
   }
 
-  visit(source);
-
+  visit(scope);
   return complexity;
+}
+
+function calculateComplexity(source: ts.SourceFile): number {
+  let maximum = calculateScopeComplexity(source);
+  function visit(node: ts.Node) {
+    if (isFunctionScope(node)) {
+      maximum = Math.max(maximum, calculateScopeComplexity(node));
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(source);
+  return maximum;
 }
 
 
