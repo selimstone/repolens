@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { analyzeRepository } from "@/lib/analyzer";
+import { isValidGitRef } from "@/lib/github-ref.mjs";
 
 const EXTENSIONS = [
   ".js",
@@ -17,6 +18,15 @@ const EXTENSIONS = [
 const MAX_FILES = 200;
 const MAX_FILE_SIZE = 500 * 1024;
 const MAX_TOTAL_SIZE = 5 * 1024 * 1024;
+const MAX_CONCURRENT_DOWNLOADS = 8;
+const GITHUB_REQUEST_TIMEOUT_MS = 20_000;
+
+class GitHubApiError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+    this.name = "GitHubApiError";
+  }
+}
 
 export async function POST(request: Request) {
   try {
@@ -58,7 +68,7 @@ export async function POST(request: Request) {
       typeof branch !== "string" ||
       !/^[a-zA-Z0-9_.-]+$/.test(owner) ||
       !/^[a-zA-Z0-9_.-]+$/.test(repo) ||
-      !/^[a-zA-Z0-9_.-]+$/.test(branch)
+      !isValidGitRef(branch)
     ) {
       return NextResponse.json(
         { error: "Invalid repository selection." },
@@ -81,6 +91,7 @@ export async function POST(request: Request) {
       {
         headers,
         cache: "no-store",
+        signal: AbortSignal.timeout(GITHUB_REQUEST_TIMEOUT_MS),
       }
     );
 
@@ -103,8 +114,20 @@ export async function POST(request: Request) {
       );
     }
 
-    const tree = await treeResponse.json();
-    const commitSha = tree.sha;
+    const commitResponse = await fetch(
+      `${base}/commits/${encodeURIComponent(branch)}`,
+      { headers, cache: "no-store", signal: AbortSignal.timeout(GITHUB_REQUEST_TIMEOUT_MS) }
+    );
+    if (!commitResponse.ok) {
+      const errorData = await commitResponse.json().catch(() => ({}));
+      return NextResponse.json(
+        { error: "Could not resolve repository commit.", githubStatus: commitResponse.status, githubMessage: errorData.message || "Unknown GitHub API error." },
+        { status: commitResponse.status }
+      );
+    }
+    const [tree, commit] = await Promise.all([treeResponse.json(), commitResponse.json()]);
+    const commitSha = typeof commit.sha === "string" ? commit.sha : null;
+    if (!commitSha) return NextResponse.json({ error: "GitHub returned an invalid commit reference." }, { status: 502 });
 
     if (tree.truncated) {
       return NextResponse.json(
@@ -149,7 +172,6 @@ export async function POST(request: Request) {
       .sort((a: { path: string }, b: { path: string }) => {
         const priority = (path: string) => {
           const lowerPath = path.toLowerCase();
-
           if (lowerPath.endsWith(".tsx")) return 0;
           if (lowerPath.endsWith(".jsx")) return 1;
           if (lowerPath.endsWith(".ts")) return 2;
@@ -157,30 +179,32 @@ export async function POST(request: Request) {
           if (lowerPath.endsWith(".py")) return 4;
           if (lowerPath.endsWith(".java")) return 5;
           if (lowerPath.endsWith(".go")) return 6;
-
-          return 7;
+          if (lowerPath.endsWith(".rs")) return 7;
+          return 8;
         };
-
         return priority(a.path) - priority(b.path);
-      })
-      .slice(0, MAX_FILES);
+      });
 
-    const tsconfigEntry = treeEntries.find(
-      (item: { type: string; path: string; size?: number }) =>
-        item.type === "blob" &&
-        item.path === "tsconfig.json" &&
-        (item.size ?? 0) <= MAX_FILE_SIZE
-    );
+    const skippedFilesDueToLimit = Math.max(0, entries.length - MAX_FILES);
+    const selectedEntries = entries.slice(0, MAX_FILES);
+
+    const metadataEntries = ["tsconfig.json", "go.mod"]
+      .map((metadataPath) =>
+        treeEntries.find(
+          (item: { type: string; path: string; size?: number }) =>
+            item.type === "blob" && item.path === metadataPath &&
+            (item.size ?? 0) <= MAX_FILE_SIZE
+        )
+      )
+      .filter(Boolean);
 
     const downloadEntries = [
-      ...entries,
-      ...(tsconfigEntry &&
-      !entries.some(
-        (item: { path: string }) => item.path === "tsconfig.json"
-      )
-        ? [tsconfigEntry]
-        : []),
-    ];
+      ...selectedEntries,
+      ...metadataEntries.filter(
+        (metadata: { path: string } | undefined) =>
+          metadata && !selectedEntries.some((item: { path: string }) => item.path === metadata.path)
+      ),
+    ] as { path: string; sha: string; size?: number }[];
 
     const totalSize = downloadEntries.reduce(
       (sum: number, item: { size?: number }) =>
@@ -195,40 +219,43 @@ export async function POST(request: Request) {
       );
     }
 
-    const downloadedFiles = await Promise.all(
-      downloadEntries.map(
-        async (item: { path: string; sha: string }) => {
-          const response = await fetch(
-            `${base}/git/blobs/${item.sha}`,
-            {
-              headers,
-              cache: "no-store",
-            }
-          );
+    const downloadedFiles: { path: string; sha: string; content: string }[] = new Array(downloadEntries.length);
+    let nextDownloadIndex = 0;
 
-          if (!response.ok) {
-            throw new Error(
-              `Could not read ${item.path}: ${response.status}`
-            );
-          }
-
-          const blob = await response.json();
-
-          if (blob.encoding !== "base64" || !blob.content) {
-            throw new Error(`Unsupported encoding: ${item.path}`);
-          }
-
-          return {
-            path: item.path,
-            sha: item.sha,
-            content: Buffer.from(
-              blob.content,
-              "base64"
-            ).toString("utf-8"),
-          };
+    async function downloadBlob(item: { path: string; sha: string }) {
+      let response: Response | null = null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        response = await fetch(`${base}/git/blobs/${item.sha}`, {
+          headers, cache: "no-store", signal: AbortSignal.timeout(GITHUB_REQUEST_TIMEOUT_MS),
+        });
+        if (response.ok) break;
+        const retryable = response.status === 429 || response.status >= 500;
+        if (!retryable || attempt === 2) {
+          const errorData = await response.json().catch(() => ({}));
+          throw new GitHubApiError(response.status, errorData.message || `Could not read ${item.path}.`);
         }
-      )
-    );
+        const retryAfterSeconds = Number(response.headers.get("retry-after"));
+        const delay = Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0
+          ? Math.min(retryAfterSeconds * 1000, 2_000) : 250 * 2 ** attempt;
+        await new Promise((resolve) => setTimeout(resolve, delay));
+      }
+      if (!response?.ok) throw new GitHubApiError(502, `Could not read ${item.path}.`);
+      const blob = await response.json();
+      if (blob.encoding !== "base64" || typeof blob.content !== "string") {
+        throw new GitHubApiError(422, `Unsupported GitHub blob encoding for ${item.path}.`);
+      }
+      return { path: item.path, sha: item.sha, content: Buffer.from(blob.content, "base64").toString("utf-8") };
+    }
+
+    async function downloadWorker() {
+      while (true) {
+        const index = nextDownloadIndex++;
+        if (index >= downloadEntries.length) return;
+        downloadedFiles[index] = await downloadBlob(downloadEntries[index]);
+      }
+    }
+    const workerCount = Math.min(MAX_CONCURRENT_DOWNLOADS, downloadEntries.length);
+    await Promise.all(Array.from({ length: workerCount }, () => downloadWorker()));
 
     const tsconfigContent =
       downloadedFiles.find(
@@ -259,8 +286,16 @@ export async function POST(request: Request) {
         repository: `${owner}/${repo}`,
         branch,
         commitSha,
+        treeSha: tree.sha,
         analyzedAt: new Date().toISOString(),
         repositoryTree,
+        analysisCoverage: {
+          analyzedFiles: selectedEntries.length,
+          skippedFilesDueToLimit,
+          maxFiles: MAX_FILES,
+          maxFileSizeBytes: MAX_FILE_SIZE,
+          maxTotalSizeBytes: MAX_TOTAL_SIZE,
+        },
         ...analysis,
         files: filesWithSha,
       },
@@ -272,10 +307,19 @@ export async function POST(request: Request) {
     );
   } catch (error) {
     console.error("Repository analysis error:", error);
-
-    return NextResponse.json(
-      { error: "Repository analysis failed." },
-      { status: 500 }
-    );
+    if (error instanceof GitHubApiError) {
+      const status = error.status >= 400 && error.status < 500 ? error.status : 502;
+      return NextResponse.json(
+        { error: "A GitHub request failed during repository analysis.", githubStatus: error.status },
+        { status }
+      );
+    }
+    if (error instanceof Error && error.name === "TimeoutError") {
+      return NextResponse.json(
+        { error: "GitHub request timed out. Please try again." },
+        { status: 504 }
+      );
+    }
+    return NextResponse.json({ error: "Repository analysis failed." }, { status: 500 });
   }
 }
