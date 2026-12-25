@@ -514,7 +514,7 @@ export default function FileExplorer({
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Could not load file.");
+        throw new Error(t(data.error || "Could not load file."));
       }
 
       setTabs((current) =>
@@ -539,7 +539,7 @@ export default function FileExplorer({
                 error:
                   error instanceof Error
                     ? error.message
-                    : "An unexpected error occurred.",
+                    : t("An unexpected error occurred."),
               }
             : tab
         )
