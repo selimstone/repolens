@@ -43,12 +43,12 @@ The application combines a multi-language static analyzer with interactive visua
 
 | Language | Source extensions | Parser |
 |---|---|---|
-| JavaScript | \`.js\`, \`.jsx\` | TypeScript Compiler API |
-| TypeScript | \`.ts\`, \`.tsx\` | TypeScript Compiler API |
-| Python | \`.py\` | Tree-sitter |
-| Java | \`.java\` | Tree-sitter |
-| Go | \`.go\` | Tree-sitter |
-| Rust | \`.rs\` | Tree-sitter |
+| JavaScript | `.js`, `.jsx` | TypeScript Compiler API |
+| TypeScript | `.ts`, `.tsx` | TypeScript Compiler API |
+| Python | `.py` | Tree-sitter |
+| Java | `.java` | Tree-sitter |
+| Go | `.go` | Tree-sitter |
+| Rust | `.rs` | Tree-sitter |
 
 Repository-wide file browsing also supports common configuration, documentation, web, script and database file formats. Static analysis is limited to the source languages listed above.
 
@@ -71,11 +71,11 @@ The selected language is stored locally in the browser and is restored on the ne
 | Language | TypeScript |
 | UI | React 19 |
 | Styling | Tailwind CSS 4 and custom design tokens |
-| Authentication | Supabase Auth with \`@supabase/ssr\` |
+| Authentication | Supabase Auth with `@supabase/ssr` |
 | Data | Supabase PostgreSQL |
 | Repository integration | GitHub REST API and GitHub OAuth |
 | JavaScript / TypeScript analysis | TypeScript Compiler API |
-| Python / Java / Go / Rust analysis | Tree-sitter WASM and \`web-tree-sitter\` |
+| Python / Java / Go / Rust analysis | Tree-sitter WASM and `web-tree-sitter` |
 | Dependency graph | React Flow and Dagre |
 | Code highlighting | Shiki |
 | Icons | Lucide React |
@@ -86,9 +86,9 @@ The selected language is stored locally in the browser and is restored on the ne
 
 Supabase provides the authentication session and stores the selected repository for each user.
 
-The \`public.selected_repositories\` table contains the GitHub repository identifier and the display metadata required to restore the workspace. Row Level Security is enabled. Its read, insert, update and delete policies compare \`user_id\` with \`(select auth.uid())\`, so a signed-in user can only access their own saved selection.
+The `public.selected_repositories` table contains the GitHub repository identifier and the display metadata required to restore the workspace. Row Level Security is enabled. Its read, insert, update and delete policies compare `user_id` with `(select auth.uid())`, so a signed-in user can only access their own saved selection.
 
-The Data API grants on this table are restricted to the operations required by the authenticated application role. The \`anon\` role has no table access. The browser and server clients use the Supabase publishable key; the legacy anon key environment variable remains supported as a backwards-compatible fallback.
+The Data API grants on this table are restricted to the operations required by the authenticated application role. The `anon` role has no table access. The browser and server clients use the Supabase publishable key; the legacy anon key environment variable remains supported as a backwards-compatible fallback.
 
 GitHub OAuth is configured as a Supabase Auth provider. The application uses the user's provider token for authorized GitHub API requests and does not place a GitHub access token in a public environment variable.
 
@@ -103,22 +103,22 @@ GitHub OAuth is configured as a Supabase Auth provider. The application uses the
 
 ### Installation
 
-\`\`\`bash
+```bash
 git clone https://github.com/selimstone/repolens.git
 cd repolens
 npm ci
-\`\`\`
+```
 
 ### Environment variables
 
-Create a \`.env.local\` file in the project root:
+Create a `.env.local` file in the project root:
 
-\`\`\`env
+```env
 NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=YOUR_SUPABASE_PUBLISHABLE_KEY
-\`\`\`
+```
 
-For existing installations, \`NEXT_PUBLIC_SUPABASE_ANON_KEY\` is also accepted as a legacy fallback. Do not commit environment files, private OAuth secrets, service-role keys or user access tokens.
+For existing installations, `NEXT_PUBLIC_SUPABASE_ANON_KEY` is also accepted as a legacy fallback. Do not commit environment files, private OAuth secrets, service-role keys or user access tokens.
 
 ### Supabase and GitHub OAuth setup
 
@@ -126,24 +126,24 @@ For existing installations, \`NEXT_PUBLIC_SUPABASE_ANON_KEY\` is also accepted a
 2. In Supabase Authentication, enable the GitHub provider and configure the GitHub OAuth client credentials.
 3. Add the Supabase OAuth callback URL shown in the provider settings to the GitHub OAuth application's authorization callback URLs.
 4. Add the local and production application URLs to the Supabase redirect URL allow-list.
-5. Apply the schema migration in \`supabase/migrations/\` to a new Supabase database. The production project already has the selected-repository RLS hardening applied.
+5. Apply the schema migration in `supabase/migrations/` to a new Supabase database. The production project already has the selected-repository RLS hardening applied.
 
 ### Run locally
 
-\`\`\`bash
+```bash
 npm run dev
-\`\`\`
+```
 
 Open [http://localhost:3000](http://localhost:3000).
 
 ### Quality checks
 
-\`\`\`bash
+```bash
 npm test
 npm run lint
 npx tsc --noEmit
 npm run build
-\`\`\`
+```
 
 GitHub Actions runs the same test, lint, type-check and production-build steps for pushes and pull requests.
 
@@ -166,11 +166,11 @@ The response reports the selected analysis coverage. Large repositories may ther
 
 ## Security notes
 
-- Use the Supabase publishable key in client-side configuration; never expose a service-role or secret key through a \`NEXT_PUBLIC_\` variable.
+- Use the Supabase publishable key in client-side configuration; never expose a service-role or secret key through a `NEXT_PUBLIC_` variable.
 - Keep GitHub OAuth client secrets in Supabase provider configuration or server-side secret storage.
 - Keep repository access behind the authenticated user's GitHub provider token.
 - Keep RLS enabled on exposed tables and review policy changes before applying database migrations.
-- Do not commit \`.env.local\` or any credentials to source control.
+- Do not commit `.env.local` or any credentials to source control.
 
 ---
 
