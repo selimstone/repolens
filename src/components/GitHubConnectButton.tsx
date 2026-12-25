@@ -2,7 +2,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Image from "next/image";
 import { useI18n } from "@/lib/i18n";
 import type { Session } from "@supabase/supabase-js";
 import {
@@ -262,12 +261,9 @@ export default function GitHubConnectButton() {
         >
           <div className="relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[#344052] bg-[#25334d]">
             {avatar ? (
-              <Image
+              <img
                 src={avatar}
                 alt={t("GitHub User")}
-                width={36}
-                height={36}
-                unoptimized
                 className="h-full w-full object-cover"
                 referrerPolicy="no-referrer"
               />
@@ -302,12 +298,9 @@ export default function GitHubConnectButton() {
               <div className="flex items-center gap-3">
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#344052] bg-[#25334d]">
                   {avatar ? (
-                    <Image
+                    <img
                       src={avatar}
                       alt={t("GitHub profile")}
-                      width={44}
-                      height={44}
-                      unoptimized
                       className="h-full w-full object-cover"
                       referrerPolicy="no-referrer"
                     />
