@@ -1253,7 +1253,7 @@ const dashboardStats: {
                   <div className="flex items-center gap-2">
                     <span className="h-2 w-2 rounded-full bg-[#48b99a]" />
                     <span className="text-xs font-semibold text-[#48b99a]">
-                      ANALYSIS COMPLETED
+                      {t("ANALYSIS COMPLETED")}
                     </span>
                   </div>
 
@@ -1265,7 +1265,7 @@ const dashboardStats: {
     </h3>
 
     <p className="mt-1 text-xs text-[#8994a7]">
-      Branch: {analysisResult.branch}
+      {t("Branch")}: {analysisResult.branch}
     </p>
   </div>
 </div>
@@ -1274,17 +1274,17 @@ const dashboardStats: {
                 </div>
 
                 <span className="text-xs text-[#687589]">
-                  {new Date(analysisResult.analyzedAt).toLocaleString()}
+                  {formatDateTime(analysisResult.analyzedAt)}
                 </span>
               </div>
 
               <div className="grid grid-cols-2 gap-3 xl:grid-cols-5">
                 {[
-                  ["Files", analysisResult.summary.totalFiles],
-                  ["Lines", analysisResult.summary.totalLines],
-                  ["Imports", analysisResult.summary.totalImports],
-                  ["Components", analysisResult.summary.totalComponents],
-                  ["Parse Errors", analysisResult.summary.filesWithErrors],
+                  [t("Files"), analysisResult.summary.totalFiles],
+                  [t("Lines"), analysisResult.summary.totalLines],
+                  [t("Imports"), analysisResult.summary.totalImports],
+                  [t("Components"), analysisResult.summary.totalComponents],
+                  [t("Parse Errors"), analysisResult.summary.filesWithErrors],
                 ].map(([label, value]) => (
                   <div
                     key={label}
@@ -1297,7 +1297,7 @@ const dashboardStats: {
               </div>
 
               <div>
-                <h4 className="mb-3 font-semibold">Detected Components</h4>
+                <h4 className="mb-3 font-semibold">{t("Detected components")}</h4>
 
                 {analysisResult.components.length > 0 ? (
                   <div className="flex flex-wrap gap-2">
@@ -1315,23 +1315,23 @@ const dashboardStats: {
                   </div>
                 ) : (
                   <p className="text-xs text-[#8994a7]">
-                    No React components detected.
+                    {t("No React components detected.")}
                   </p>
                 )}
               </div>
 
               <div id="analyzed-files">
-                <h4 className="mb-3 font-semibold">Analyzed Files</h4>
+                <h4 className="mb-3 font-semibold">{t("Analyzed Files")}</h4>
 
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs">
                     <thead>
                       <tr className="border-b border-[#283241] text-[#8994a7]">
-                        <th className="px-3 py-3">File</th>
-                        <th className="px-3 py-3">Lines</th>
-                        <th className="px-3 py-3">Imports</th>
-                        <th className="px-3 py-3">Components</th>
-                        <th className="px-3 py-3">Status</th>
+                        <th className="px-3 py-3">{t("File")}</th>
+                        <th className="px-3 py-3">{t("Lines")}</th>
+                        <th className="px-3 py-3">{t("Imports")}</th>
+                        <th className="px-3 py-3">{t("Components")}</th>
+                        <th className="px-3 py-3">{t("Status")}</th>
                       </tr>
                     </thead>
 
@@ -1356,10 +1356,10 @@ const dashboardStats: {
                           <td className="px-3 py-3">
                             {file.hasErrors ? (
                               <span className="text-[#e17887]">
-                                Parse error
+                                {t("Parse error")}
                               </span>
                             ) : (
-                              <span className="text-[#48b99a]">Parsed</span>
+                              <span className="text-[#48b99a]">{t("Parsed")}</span>
                             )}
                           </td>
                         </tr>
@@ -1380,12 +1380,12 @@ const dashboardStats: {
     <div className="flex items-center gap-2">
       <Network size={19} className="text-[#8ba5ff]" />
       <h3 className="text-lg font-semibold">
-        Architecture Explorer
+        {t("Architecture Explorer")}
       </h3>
     </div>
 
     <p className="mt-2 text-xs text-[#8994a7]">
-      Explore file dependencies and understand how your repository is connected.
+      {t("Explore file dependencies and understand how your repository is connected.")}
     </p>
   </div>
 
@@ -1401,12 +1401,11 @@ const dashboardStats: {
       <Network size={28} className="mx-auto text-[#687589]" />
 
       <p className="mt-3 text-sm font-medium text-white">
-        Architecture not available yet
+        {t("Architecture not available yet")}
       </p>
 
       <p className="mx-auto mt-2 max-w-md text-xs leading-5 text-[#8994a7]">
-        Analyze a GitHub repository to visualize its file structure,
-        dependencies and connections.
+        {t("Analyze a GitHub repository to visualize its file structure, dependencies and connections.")}
       </p>
     </div>
   )}
@@ -1498,11 +1497,10 @@ const dashboardStats: {
     <div className="rounded-2xl border border-[#283241] bg-[#171d28] p-8 text-center">
       <ShieldCheck className="mx-auto h-10 w-10 text-[#7595f5]" />
       <h2 className="mt-4 text-lg font-semibold text-[#edf1f7]">
-        Code Health
+        {t("Code Health")}
       </h2>
       <p className="mx-auto mt-2 max-w-md text-sm text-[#8994a7]">
-Complexity, dependency, unused file, and syntax findings
-will appear here after repository analysis.
+{t("Complexity, dependency, unused file, and syntax findings will appear here after repository analysis.")}
       </p>
     </div>
   )}
@@ -1657,11 +1655,11 @@ will appear here after repository analysis.
 
 
           <footer className="flex flex-col justify-between gap-2 border-t border-[#283241] pt-5 text-xs text-[#687589] sm:flex-row">
-            <span>© 2026 RepoLens. Built for developers.</span>
+            <span>© 2026 RepoLens. {t("Built for developers.")}</span>
 
             <span className="flex items-center gap-2">
               <span className="h-1.5 w-1.5 rounded-full bg-[#48b99a]" />
-              Workspace ready
+              {t("Workspace ready")}
             </span>
           </footer>
         </div>
