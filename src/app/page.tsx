@@ -1159,17 +1159,17 @@ const dashboardStats: {
                 : "border border-[#48b99a]/25 bg-[#48b99a]/10 text-[#48b99a]"
             }`}
           >
-            {repo.isPrivate ? "Private" : "Public"}
+            {repo.isPrivate ? t("Private") : t("Public")}
           </span>
 
           <p className="mt-2 min-h-10 text-xs leading-5 text-[#8994a7]">
-            {repo.description || "No description provided."}
+            {repo.description || t("No description provided.")}
           </p>
 
           <div className="mt-5 flex flex-wrap items-center gap-4 border-t border-[#283241] pt-4 text-xs text-[#8994a7]">
             <span className="flex items-center gap-1.5">
               <Code2 size={14} />
-              {repo.language || "Unknown"}
+              {repo.language || t("Unknown")}
             </span>
 
             <span className="flex items-center gap-1.5">
@@ -1184,7 +1184,7 @@ const dashboardStats: {
           </div>
 
           <p className="mt-3 text-[11px] text-[#687589]">
-            Updated {new Date(repo.updatedAt).toLocaleDateString("en-US")}
+            {t("Updated {date}", { date: formatDate(repo.updatedAt) })}
           </p>
 
           <button
@@ -1197,10 +1197,10 @@ const dashboardStats: {
             }`}
           >
             {savingRepositoryId === repo.id
-              ? "Saving..."
+              ? t("Saving...")
               : selectedRepositoryId === repo.id
-                ? "✓ Selected Repository"
-                : "Select Repository"}
+                ? t("✓ Selected Repository")
+                : t("Select Repository")}
           </button>
 
           <button
