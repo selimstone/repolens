@@ -11,7 +11,7 @@ const baseUrl = process.env.REPOLENS_BASE_URL ?? "http://127.0.0.1:3000";
 const outputPath = process.env.REPOLENS_SCREENSHOT_PATH ?? path.join(process.env.RUNNER_TEMP ?? process.cwd(), "repolens-dashboard.png");
 const waitForProduction = process.env.REPOLENS_WAIT_FOR_PRODUCTION === "true";
 
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch({ headless: true, channel: "chrome" });
 const page = await browser.newPage({ viewport: { width: 1600, height: 1100 }, deviceScaleFactor: 1 });
 const pageErrors = [];
 page.on("pageerror", (error) => pageErrors.push(error.message));
