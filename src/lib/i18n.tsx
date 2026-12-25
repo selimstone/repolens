@@ -237,6 +237,9 @@ const extraTranslations: Record<Exclude<Locale, "en">, Record<string, string>> =
     "Code Intelligence Platform": "Kod Zeka Platformu",
     "Search": "Ara",
     "Search repositories, files, components...": "Depolarda, dosyalarda ve bileşenlerde ara...",
+    "Refresh": "Yenile",
+    "GitHub connected": "GitHub bağlı",
+    "Refresh activity": "Etkinlikleri yenile",
   },
   de: {
     "Repository": "Repository",
@@ -297,6 +300,9 @@ const extraTranslations: Record<Exclude<Locale, "en">, Record<string, string>> =
     "Code Intelligence Platform": "Code-Intelligence-Plattform",
     "Search": "Suchen",
     "Search repositories, files, components...": "Repositories, Dateien und Komponenten durchsuchen...",
+    "Refresh": "Aktualisieren",
+    "GitHub connected": "GitHub verbunden",
+    "Refresh activity": "Aktivität aktualisieren",
   },
   fr: {
     "Repository": "Dépôt",
@@ -357,6 +363,9 @@ const extraTranslations: Record<Exclude<Locale, "en">, Record<string, string>> =
     "Code Intelligence Platform": "Plateforme d'intelligence du code",
     "Search": "Rechercher",
     "Search repositories, files, components...": "Rechercher des dépôts, fichiers et composants...",
+    "Refresh": "Actualiser",
+    "GitHub connected": "GitHub connecté",
+    "Refresh activity": "Actualiser l'activité",
   },
 };
 
