@@ -1548,25 +1548,39 @@ will appear here after repository analysis.
 
 {/* Recent Activity */}
 <section className="rounded-xl border border-[#283241] bg-[#171d28] p-6">
-  <div className="flex items-center justify-between">
+  <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
     <div>
-      <h3 className="font-semibold">{t("Recent Activity")}</h3>
+      <div className="flex items-center gap-2">
+        <h3 className="font-semibold">{t("Recent Activity")}</h3>
+        <span className="activity-count">{formatNumber(recentActivity.length)}</span>
+      </div>
       <p className="mt-1 text-xs text-[#8994a7]">
         {t("Latest GitHub and workspace events")}
       </p>
     </div>
-
-    <Activity size={19} className="text-[#8994a7]" />
+    <div className="activity-toolbar">
+      <label className="sr-only" htmlFor="activity-filter">{t("Filter activity")}</label>
+      <select id="activity-filter" value={activityFilter} onChange={(event) => setActivityFilter(event.target.value as "all" | "analysis" | "github")}>
+        <option value="all">{t("All activity")}</option>
+        <option value="analysis">{t("Analysis")}</option>
+        <option value="github">{t("GitHub")}</option>
+      </select>
+      <label className="sr-only" htmlFor="activity-sort">{t("Sort activity")}</label>
+      <select id="activity-sort" value={activitySort} onChange={(event) => setActivitySort(event.target.value as "newest" | "oldest")}>
+        <option value="newest">{t("Newest first")}</option>
+        <option value="oldest">{t("Oldest first")}</option>
+      </select>
+    </div>
   </div>
 
   {activityLoading ? (
     <div className="mt-6 flex items-center justify-center gap-3 py-10 text-sm text-[#8994a7]">
       <div className="h-4 w-4 animate-spin rounded-full border-2 border-[#7595f5] border-t-transparent" />
-      Loading recent activity...
+      {t("Loading recent activity...")}
     </div>
-  ) : recentActivity.length > 0 ? (
+  ) : filteredRecentActivity.length > 0 ? (
     <div className="mt-6 divide-y divide-[#283241]">
-      {recentActivity.map((item) => (
+      {filteredRecentActivity.map((item) => (
         <div
           key={item.id}
           className="flex flex-col justify-between gap-3 py-4 sm:flex-row sm:items-center"
@@ -1586,12 +1600,12 @@ will appear here after repository analysis.
 
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-white">
-                {item.title}
+                {t(item.title)}
               </p>
 
               <p className="mt-1 truncate text-xs text-[#8994a7]">
                 {item.repository}
-                {item.description ? ` · ${item.description}` : ""}
+                {item.description ? " · " + t(item.description) : ""}
               </p>
 
               {item.url && (
@@ -1601,7 +1615,7 @@ will appear here after repository analysis.
                   rel="noopener noreferrer"
                   className="mt-2 inline-flex items-center gap-1 text-xs text-[#8ba5ff] transition hover:text-white"
                 >
-                  View on GitHub
+                  {t("View on GitHub")}
                   <ArrowUpRight size={13} />
                 </a>
               )}
@@ -1611,16 +1625,13 @@ will appear here after repository analysis.
           <div className="flex flex-wrap items-center gap-3 pl-[52px] text-xs text-[#8994a7] sm:pl-0">
             {item.type === "Analysis" && (
               <>
-                <span>{item.totalFiles} files</span>
-                <span>{item.totalComponents} components</span>
+                <span>{t("{count} files", { count: formatNumber(item.totalFiles ?? 0) })}</span>
+                <span>{t("{count} components detected", { count: formatNumber(item.totalComponents ?? 0) })}</span>
               </>
             )}
 
             <span className="text-[#687589]">
-              {new Date(item.createdAt).toLocaleString("en-US", {
-                dateStyle: "medium",
-                timeStyle: "short",
-              })}
+              {formatDateTime(item.createdAt)}
             </span>
           </div>
         </div>
@@ -1632,12 +1643,12 @@ will appear here after repository analysis.
         <Code2 size={22} />
       </div>
 
-      <p className="text-sm font-medium">No activity yet</p>
+      <p className="text-sm font-medium">{t("No activity yet")}</p>
 
       <p className="mt-1 text-xs text-[#8994a7]">
         {activityError
           ? activityError
-          : "Your GitHub and repository analysis activity will appear here."}
+          : t("Your GitHub and repository analysis activity will appear here.")}
       </p>
     </div>
   )}
