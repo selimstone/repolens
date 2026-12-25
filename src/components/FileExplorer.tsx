@@ -809,7 +809,7 @@ export default function FileExplorer({
             <div className="shrink-0 border-t border-[#283241] px-3 py-3">
               <div className="flex items-center gap-2 text-[10px] text-[#687589]">
                 <span className="size-1.5 rounded-full bg-[#48b99a]" />
-                {demo ? "Demo preview" : "{t("Repository loaded")}"}
+                {demo ? t("Demo preview") : t("Repository loaded")}
               </div>
             </div>
           </aside>
@@ -948,7 +948,7 @@ export default function FileExplorer({
                   </span>
 
                   <span className="shrink-0 text-[10px] tabular-nums text-[#687589]">
-                    {activeTab.content.split("\n").length} lines ·{" "}
+                    {t("{count} lines", { count: formatNumber(activeTab.content.split("\n").length) })} ·{" "}
                     {formatSize(activeTab.size)}
                   </span>
                 </div>
