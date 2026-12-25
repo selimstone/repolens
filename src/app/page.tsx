@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import Image from "next/image";
 import { useI18n } from "@/lib/i18n";
@@ -29,6 +29,7 @@ import {
   Search,
   Settings2,
   ShieldCheck,
+  X,
   type LucideIcon,
 } from "lucide-react";
 
@@ -322,10 +323,10 @@ useEffect(() => {
   const [loadingRepos, setLoadingRepos] = useState(true);
   const [recentActivity, setRecentActivity] = useState<ActivityEntry[]>([]);
   const [activityLoading, setActivityLoading] = useState(true);
-const [activityError, setActivityError] = useState("");
-const [activityFilter, setActivityFilter] = useState<"all" | "analysis" | "github">("all");
-const [activitySort, setActivitySort] = useState<"newest" | "oldest">("newest");
-const [activityReload, setActivityReload] = useState(0);
+  const [activityError, setActivityError] = useState("");
+  const [activityFilter, setActivityFilter] = useState<"all" | "analysis" | "github">("all");
+  const [activitySort, setActivitySort] = useState<"newest" | "oldest">("newest");
+  const [activityReload, setActivityReload] = useState(0);
   const [repoError, setRepoError] = useState("");
   const [fileNavigationRequest, setFileNavigationRequest] =
   useState<{
@@ -336,8 +337,20 @@ const [activityReload, setActivityReload] = useState(0);
     useState<AnalysisResult | null>(null);
   const [analyzingRepo, setAnalyzingRepo] = useState("");
   const [analysisError, setAnalysisError] = useState("");
-const [searchOpen, setSearchOpen] = useState(false);
-const [searchQuery, setSearchQuery] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [activeSearchIndex, setActiveSearchIndex] = useState(0);
+
+useEffect(() => {
+  if (!searchOpen) return;
+
+  const previousOverflow = document.body.style.overflow;
+  document.body.style.overflow = "hidden";
+
+  return () => {
+    document.body.style.overflow = previousOverflow;
+  };
+}, [searchOpen]);
 useEffect(() => {
   let mounted = true;
 
@@ -445,14 +458,21 @@ useEffect(() => {
 }, []);
   useEffect(() => {
   function handleKeyDown(event: KeyboardEvent) {
-    if (
-      (event.ctrlKey || event.metaKey) &&
-      event.key.toLowerCase() === "k" &&
-      !settingsOpen
-    ) {
-      event.preventDefault();
-      setSearchOpen((current) => !current);
+if (
+  (event.ctrlKey || event.metaKey) &&
+  event.key.toLowerCase() === "k" &&
+  !settingsOpen
+) {
+  event.preventDefault();
+
+  setSearchOpen((current) => {
+    if (!current) {
+      setActiveSearchIndex(0);
     }
+
+    return !current;
+  });
+}
 
     if (event.key === "Escape") {
       if (searchOpen) {
@@ -529,9 +549,9 @@ useEffect(() => {
     setSavingRepositoryId(null);
   }
 }
-function navigateToFile(path: string) {
+const navigateToFile = useCallback((filePath: string) => {
   setFileNavigationRequest((current) => ({
-    path,
+    path: filePath,
     requestId: (current?.requestId ?? 0) + 1,
   }));
 
@@ -539,7 +559,7 @@ function navigateToFile(path: string) {
     behavior: "smooth",
     block: "start",
   });
-}
+}, []);
   async function runAnalysis(repo: Repository) {
     setAnalyzingRepo(repo.fullName);
     setAnalysisError("");
@@ -597,7 +617,7 @@ setRecentActivity((current) => [
   }
 
 
-const searchResults = [
+const searchResults = useMemo(() => [
   ...repositories.map((repo) => ({
     label: repo.name,
     description: `Repository · ${repo.fullName}`,
@@ -630,7 +650,72 @@ const searchResults = [
     item.label.toLowerCase().includes(query) ||
     item.description.toLowerCase().includes(query)
   );
-}).slice(0, 10);
+}).slice(0, 10), [repositories, analysisResult, searchQuery]);
+const activateSearchResult = useCallback(
+  (result: (typeof searchResults)[number]) => {
+    setSearchOpen(false);
+
+    const filePath = result.filePath;
+
+    if (filePath) {
+      window.setTimeout(() => {
+        navigateToFile(filePath);
+      }, 100);
+
+      return;
+    }
+
+    window.setTimeout(() => {
+      document
+        .getElementById(result.target)
+        ?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+    }, 100);
+  },
+  [navigateToFile]
+);
+
+useEffect(() => {
+  if (!searchOpen) return;
+
+  function handleSearchNavigation(event: KeyboardEvent) {
+    if (!searchResults.length) return;
+
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+
+      setActiveSearchIndex((current) =>
+        (current + 1) % searchResults.length
+      );
+    }
+
+    if (event.key === "ArrowUp") {
+      event.preventDefault();
+
+      setActiveSearchIndex((current) =>
+        (current - 1 + searchResults.length) % searchResults.length
+      );
+    }
+
+    if (event.key === "Enter") {
+      event.preventDefault();
+
+      const result = searchResults[activeSearchIndex];
+
+      if (result) {
+        activateSearchResult(result);
+      }
+    }
+  }
+
+  window.addEventListener("keydown", handleSearchNavigation);
+
+  return () => {
+    window.removeEventListener("keydown", handleSearchNavigation);
+  };
+}, [searchOpen, searchResults, activeSearchIndex, activateSearchResult]);
 const totalFindings = analysisResult
   ? analysisResult.codeHealth.largeFiles.length +
     analysisResult.codeHealth.highComplexityFiles.length +
@@ -724,12 +809,11 @@ const dashboardStats: {
 
         <div className="border-b border-[#283241] p-4">
 <button
-  onClick={() =>
-    document.getElementById("repositories")?.scrollIntoView({
-      behavior: "smooth",
-      block: "start",
-    })
-  }
+onClick={() => {
+  setSearchQuery("");
+  setActiveSearchIndex(0);
+  setSearchOpen(true);
+}}
   className="flex w-full items-center gap-3 rounded-xl border border-[#344052] bg-[#1b2330] p-3 text-left transition hover:border-[#7595f5] hover:bg-[#222c3b]"
 >
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#7595f5]/15 text-[#8ba5ff]">
@@ -1725,104 +1809,170 @@ const dashboardStats: {
           </footer>
         </div>
       </main>
-      {searchOpen && (
+ {searchOpen && createPortal(
   <div
-    className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/70 p-4 backdrop-blur-sm"
+    className="search-backdrop"
     onClick={() => setSearchOpen(false)}
   >
     <div
       role="dialog"
       aria-modal="true"
       aria-label="Search RepoLens"
-      className="search-dialog flex max-h-[calc(100dvh-2rem)] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-[#344052] bg-[#171d28] shadow-2xl"
+      className="search-dialog"
       onClick={(event) => event.stopPropagation()}
     >
-      <div className="flex shrink-0 items-center gap-3 border-b border-[#283241] px-5">
-        <Search size={19} className="shrink-0 text-[#7595f5]" />
+      {/* Header */}
+      <div className="search-header">
+        <div className="search-icon">
+          <Search size={21} />
+        </div>
 
-        <input
-          autoFocus
-          aria-label="Search repositories, files and components"
-          value={searchQuery}
-          onChange={(event) => setSearchQuery(event.target.value)}
-          placeholder="Search repositories, files, components..."
-          className="h-14 w-full bg-transparent text-sm text-white outline-none placeholder:text-[#687589]"
-        />
+        <div className="search-input-area">
+          <span className="search-eyebrow">
+            SEARCH WORKSPACE
+          </span>
+
+          <input
+            autoFocus
+            type="text"
+            value={searchQuery}
+            onChange={(event) => {
+              setSearchQuery(event.target.value);
+              setActiveSearchIndex(0);
+            }}
+            placeholder="Search repositories, files, components..."
+            aria-label="Search repositories, files and components"
+            aria-autocomplete="list"
+            aria-controls="repo-search-results"
+            aria-activedescendant={
+              searchResults[activeSearchIndex]
+                ? `search-result-${activeSearchIndex}`
+                : undefined
+            }
+            className="search-input"
+          />
+        </div>
 
         <button
+          className="search-close"
           onClick={() => setSearchOpen(false)}
-          className="rounded-md border border-[#344052] px-2 py-1 text-[10px] text-[#8994a7] hover:text-white"
+          aria-label="Close search"
+          title="Close search"
         >
-          ESC
+          <X size={17} />
         </button>
       </div>
 
-      <div className="search-results min-h-0 max-h-[400px] flex-1 overflow-y-auto overscroll-contain p-2">
+      {/* Results heading */}
+      <div className="search-section-heading">
+        <span>
+          {searchQuery.trim() ? "SEARCH RESULTS" : "QUICK ACCESS"}
+        </span>
+
+        <span className="search-result-count">
+          {searchResults.length} MATCHES
+        </span>
+      </div>
+
+      {/* Results */}
+      <div
+        id="repo-search-results"
+        className="search-results"
+        role="listbox"
+        aria-label="Search results"
+      >
         {searchResults.length > 0 ? (
-          searchResults.map((result, index) => (
-            <button
-              key={`${result.target}-${result.label}-${index}`}
-              data-search-result-type={result.kind}
-              data-search-target={result.target}
-              data-search-file={result.filePath ?? undefined}
-              onClick={() => {
-                setSearchOpen(false);
+          searchResults.map((result, index) => {
+            const ResultIcon =
+              result.kind === "repository"
+                ? FolderGit2
+                : result.kind === "file"
+                  ? FileCode2
+                  : Boxes;
 
-                if (result.filePath) {
-                  setTimeout(() => navigateToFile(result.filePath), 100);
-                  return;
-                }
+            return (
+              <button
+                id={`search-result-${index}`}
+                key={`${result.target}-${result.label}-${index}`}
+                type="button"
+                role="option"
+                aria-selected={index === activeSearchIndex}
+                data-search-result-type={result.kind}
+                data-search-target={result.target}
+                data-search-file={result.filePath ?? undefined}
+                onMouseEnter={() => setActiveSearchIndex(index)}
+                onClick={() => activateSearchResult(result)}
+                className={`search-result ${
+                  index === activeSearchIndex ? "is-active" : ""
+                }`}
+              >
+                <div className={`search-result-icon ${result.kind}`}>
+                  <ResultIcon size={19} />
+                </div>
 
-                setTimeout(() => {
-                  document
-                    .getElementById(result.target)
-                    ?.scrollIntoView({
-                      behavior: "smooth",
-                      block: "start",
-                    });
-                }, 100);
-              }}
-              className="search-result flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left transition hover:bg-[#202938]"
-            >
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#7595f5]/10 text-[#8ba5ff]">
-                <Search size={16} />
-              </div>
+                <div className="search-result-content">
+                  <span className="search-result-name">
+                    {result.label}
+                  </span>
 
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium text-white">
-                  {result.label}
-                </p>
+                  <span className="search-result-description">
+                    {result.description}
+                  </span>
+                </div>
 
-                <p className="mt-1 truncate text-xs text-[#8994a7]">
-                  {result.description}
-                </p>
-              </div>
+                <span className="search-result-type">
+                  {result.kind}
+                </span>
 
-              <ArrowUpRight size={15} className="text-[#687589]" />
-            </button>
-          ))
+                <ArrowUpRight
+                  size={16}
+                  className="search-result-arrow"
+                />
+              </button>
+            );
+          })
         ) : (
-          <div className="px-4 py-12 text-center">
-            <Search size={25} className="mx-auto text-[#687589]" />
+          <div className="search-empty">
+            <div className="search-empty-icon">
+              <Search size={24} />
+            </div>
 
-            <p className="mt-3 text-sm font-medium text-white">
-              No results found
-            </p>
+            <h4>No results found</h4>
 
-            <p className="mt-1 text-xs text-[#8994a7]">
-              Try another search term.
+            <p>
+              Try searching with a different repository,
+              file or component name.
             </p>
           </div>
         )}
       </div>
 
-      <div className="shrink-0 border-t border-[#283241] px-5 py-3">
-        <p className="text-[10px] text-[#687589]">
-          Search across repositories, analyzed files and components
-        </p>
+      {/* Footer */}
+      <div className="search-footer">
+        <div className="search-shortcuts">
+          <span>
+            <kbd>↑</kbd>
+            <kbd>↓</kbd>
+            <small>Navigate</small>
+          </span>
+
+          <span>
+            <kbd>↵</kbd>
+            <small>Open</small>
+          </span>
+
+          <span>
+            <kbd>ESC</kbd>
+            <small>Close</small>
+          </span>
+        </div>
+
+        <span className="search-footer-brand">
+          REPOLENS SEARCH
+        </span>
       </div>
     </div>
-  </div>
+  </div>,  document.body
 )}
     </div>
   );
