@@ -689,7 +689,7 @@ const dashboardStats: {
     <div className="app-shell min-h-screen bg-[#10141c] text-[#edf1f7]">
       <aside className="app-sidebar fixed inset-y-0 left-0 z-20 hidden w-64 flex-col border-r border-[#283241] bg-[#141a24] lg:flex">
         <div className="app-brand flex h-[82px] items-center gap-3 border-b border-[#283241] px-6">
-          <Image src="/brand-mark.png" alt="" width={42} height={42} priority className="app-brand-mark" />
+          <Image src="/brand-mark.svg" alt="" width={42} height={42} priority className="app-brand-mark" />
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <h1 className="text-lg font-bold tracking-tight">RepoLens</h1>
