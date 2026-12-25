@@ -1096,7 +1096,7 @@ const dashboardStats: {
 <section id="repositories" className="space-y-4">
   <div className="flex items-center justify-between">
     <div>
-      <h3 className="text-lg font-semibold">Your Repositories</h3>
+      <h3 className="text-lg font-semibold">{t("Your Repositories")}</h3>
       <p className="mt-1 text-xs text-[#8994a7]">
         {t("Configure your RepoLens workspace.")}
       </p>
@@ -1215,7 +1215,7 @@ const dashboardStats: {
               </>
             ) : (
               <>
-                Analyze Repository
+                {t("Analyze Repository")}
                 <ArrowUpRight size={14} />
               </>
             )}
@@ -1417,7 +1417,7 @@ const dashboardStats: {
   <div>
     <div className="flex items-center gap-2">
       <FileCode2 size={19} className="text-[#8ba5ff]" />
-      <h3 className="text-lg font-semibold">File Explorer</h3>
+      <h3 className="text-lg font-semibold">{t("File Explorer")}</h3>
     </div>
 
     <p className="mt-2 text-xs text-[#8994a7]">
@@ -1465,9 +1465,9 @@ const dashboardStats: {
             className="inline-flex items-center gap-2 rounded-lg border border-[#465b91] bg-[#7595f5]/15 px-5 py-2.5 text-xs font-semibold text-[#a7bbff] transition hover:bg-[#7595f5]/25 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {analyzingRepo === selectedRepository.fullName ? (
-              <><Activity size={14} className="animate-spin" />Analyzing repository...</>
+              <><Activity size={14} className="animate-spin" />{t("Analyzing repository...")}</>
             ) : (
-              <>Analyze selected repository<ArrowUpRight size={14} /></>
+              <>{t("Analyze selected repository")}<ArrowUpRight size={14} /></>
             )}
           </button>
         </div>
@@ -1475,7 +1475,7 @@ const dashboardStats: {
         <button
           onClick={() => document.getElementById("repositories")?.scrollIntoView({ behavior: "smooth", block: "start" })}
           className="mt-6 inline-flex items-center gap-2 rounded-lg border border-[#465b91] bg-[#7595f5]/15 px-5 py-2.5 text-xs font-semibold text-[#a7bbff] transition hover:bg-[#7595f5]/25"
-        >Select a repository<ArrowUpRight size={14} /></button>
+        >{t("Select a repository")}<ArrowUpRight size={14} /></button>
       )}
     </div>
   )}
@@ -1511,11 +1511,11 @@ will appear here after repository analysis.
   <div>
     <div className="flex items-center gap-2">
       <GitBranch size={19} className="text-[#8ba5ff]" />
-      <h3 className="text-lg font-semibold">Impact Analysis</h3>
+      <h3 className="text-lg font-semibold">{t("Impact Analysis")}</h3>
     </div>
 
     <p className="mt-2 text-xs text-[#8994a7]">
-      Discover which files may be affected when you change a file in your repository.
+      {t("Discover which files may be affected when you change a file in your repository.")}
     </p>
   </div>
 
@@ -1530,11 +1530,11 @@ will appear here after repository analysis.
       <GitBranch size={26} className="mx-auto text-[#687589]" />
 
       <p className="mt-3 text-sm font-medium">
-        Awaiting repository analysis
+        {t("Awaiting repository analysis")}
       </p>
 
       <p className="mt-2 text-xs text-[#8994a7]">
-        Analyze a GitHub repository to explore its file dependencies and potential impact.
+        {t("Analyze a GitHub repository to explore its file dependencies and potential impact.")}
       </p>
     </div>
   )}
@@ -1546,9 +1546,9 @@ will appear here after repository analysis.
 <section className="rounded-xl border border-[#283241] bg-[#171d28] p-6">
   <div className="flex items-center justify-between">
     <div>
-      <h3 className="font-semibold">Recent Activity</h3>
+      <h3 className="font-semibold">{t("Recent Activity")}</h3>
       <p className="mt-1 text-xs text-[#8994a7]">
-        Latest GitHub and workspace events
+        {t("Latest GitHub and workspace events")}
       </p>
     </div>
 
