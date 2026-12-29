@@ -166,6 +166,7 @@ export async function GET(request: Request) {
         "X-GitHub-Api-Version": "2022-11-28",
       },
       cache: "no-store",
+      signal: AbortSignal.timeout(20_000),
     });
 
     if (!response.ok) {

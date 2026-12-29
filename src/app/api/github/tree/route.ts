@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { isValidGitRef } from "@/lib/github-ref.mjs";
 
 const SUPPORTED_EXTENSIONS = [".js", ".jsx", ".ts", ".tsx", ".py", ".java", ".go", ".rs"];
+const MAX_TREE_ENTRIES = 20_000;
 
 export async function GET(request: Request) {
   try {
@@ -72,6 +73,19 @@ headers: {
     }
 
     const data = await response.json();
+    if (data.truncated === true) {
+      return NextResponse.json(
+        { error: "Repository tree is too large to inspect safely." },
+        { status: 413 }
+      );
+    }
+
+    if (!Array.isArray(data.tree) || data.tree.length > MAX_TREE_ENTRIES) {
+      return NextResponse.json(
+        { error: "Repository tree exceeds the inspection limit." },
+        { status: 413 }
+      );
+    }
 
     const files = (data.tree ?? [])
       .filter(

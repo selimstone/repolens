@@ -22,6 +22,8 @@ type GitHubRepository = {
   };
 };
 
+const MAX_REPOSITORY_PAGES = 10;
+
 export async function GET() {
   try {
     const supabase = await createClient();
@@ -90,6 +92,7 @@ export async function GET() {
             "X-GitHub-Api-Version": "2022-11-28",
           },
           cache: "no-store",
+          signal: AbortSignal.timeout(20_000),
         }
       );
 
@@ -152,6 +155,9 @@ export async function GET() {
       }
 
       if (batch.length < 100) {
+        break;
+      }
+      if (page >= MAX_REPOSITORY_PAGES) {
         break;
       }
 
