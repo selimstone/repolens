@@ -23,6 +23,13 @@
   <img alt="Languages" src="https://img.shields.io/badge/Languages-6-7C9FEA" />
 </p>
 
+
+<p align="center">
+  <a href="https://github.com/sponsors/selimstone">
+    <img src="https://img.shields.io/badge/Sponsor-Selim%20on%20GitHub-ea4aaa?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub" />
+  </a>
+</p>
+
 ## Overview
 
 RepoLens connects to GitHub and turns a repository into an explorable map of its files, architecture and code quality. It helps developers understand how modules relate, where complexity is concentrated and which files may be affected by a change.
@@ -186,9 +193,3 @@ The response reports the selected analysis coverage. Large repositories may ther
 <p align="center">
   Built for developers who want to understand their code, not just browse it.
 </p>
-
----
-
-## Support
-
-If you find this project useful, consider [supporting my open-source work on GitHub Sponsors](https://github.com/sponsors/selimstone). Your support helps me maintain existing projects, fix bugs, and develop new tools. 💙
