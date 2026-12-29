@@ -186,3 +186,9 @@ The response reports the selected analysis coverage. Large repositories may ther
 <p align="center">
   Built for developers who want to understand their code, not just browse it.
 </p>
+
+---
+
+## Support
+
+If you find this project useful, consider [supporting my open-source work on GitHub Sponsors](https://github.com/sponsors/selimstone). Your support helps me maintain existing projects, fix bugs, and develop new tools. 💙
