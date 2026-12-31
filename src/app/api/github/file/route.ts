@@ -1,8 +1,15 @@
 
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import {
+  findBlobInTree,
+  readJsonResponseLimited,
+  ResponseBodyTooLargeError,
+} from "@/lib/github-file.mjs";
 
 const MAX_FILE_SIZE = 500 * 1024;
+// 500 KB of content expands to about 667 KB as base64, plus JSON metadata.
+const MAX_BLOB_RESPONSE_SIZE = 768 * 1024;
 
 const SUPPORTED_EXTENSIONS = [
   // JavaScript / TypeScript
@@ -131,10 +138,11 @@ export async function GET(request: Request) {
     const repo = searchParams.get("repo");
     const sha = searchParams.get("sha");
     const path = searchParams.get("path");
+    const treeSha = searchParams.get("treeSha");
 
-    if (!owner || !repo || !sha || !path) {
+    if (!owner || !repo || !sha || !path || !treeSha) {
       return NextResponse.json(
-        { error: "Owner, repo, sha and path are required." },
+        { error: "Owner, repo, sha, path and treeSha are required." },
         { status: 400 }
       );
     }
@@ -143,6 +151,7 @@ export async function GET(request: Request) {
       !/^[a-zA-Z0-9_.-]+$/.test(owner) ||
       !/^[a-zA-Z0-9_.-]+$/.test(repo) ||
       !/^[a-f0-9]{40}$/i.test(sha) ||
+      !/^[a-f0-9]{40}$/i.test(treeSha) ||
       path.startsWith("/") ||
       path.includes("\\") ||
       path.includes("\0") ||
@@ -152,6 +161,49 @@ export async function GET(request: Request) {
       return NextResponse.json(
         { error: "Invalid file request or unsupported file type." },
         { status: 403 }
+      );
+    }
+
+    const treeResponse = await fetch(
+      `https://api.github.com/repos/${encodeURIComponent(owner)}` +
+        `/${encodeURIComponent(repo)}/git/trees/${encodeURIComponent(treeSha)}?recursive=1`,
+      {
+        headers: {
+          Accept: "application/vnd.github+json",
+          Authorization: `Bearer ${githubToken}`,
+          "X-GitHub-Api-Version": "2022-11-28",
+        },
+        cache: "no-store",
+        signal: AbortSignal.timeout(20_000),
+      }
+    );
+
+    if (!treeResponse.ok) {
+      return NextResponse.json(
+        { error: "GitHub repository tree could not be verified." },
+        { status: treeResponse.status }
+      );
+    }
+
+    const tree = await treeResponse.json();
+    if (tree.truncated === true) {
+      return NextResponse.json(
+        { error: "Repository tree is too large to verify safely." },
+        { status: 413 }
+      );
+    }
+
+    const treeEntry = findBlobInTree(tree.tree, path, sha);
+    if (!treeEntry) {
+      return NextResponse.json(
+        { error: "The requested file does not match this repository tree." },
+        { status: 403 }
+      );
+    }
+    if (treeEntry.size > MAX_FILE_SIZE) {
+      return NextResponse.json(
+        { error: "File exceeds the 500 KB viewing limit." },
+        { status: 413 }
       );
     }
 
@@ -176,23 +228,56 @@ export async function GET(request: Request) {
       );
     }
 
-    const blob = await response.json();
+    let blob: unknown;
+    try {
+      blob = await readJsonResponseLimited(
+        response,
+        MAX_BLOB_RESPONSE_SIZE
+      );
+    } catch (error) {
+      if (error instanceof ResponseBodyTooLargeError) {
+        return NextResponse.json(
+          { error: "GitHub file response exceeds the viewing limit." },
+          { status: 413 }
+        );
+      }
+      throw error;
+    }
 
-    if (typeof blob.size !== "number" || blob.size > MAX_FILE_SIZE) {
+    if (!blob || typeof blob !== "object") {
+      return NextResponse.json(
+        { error: "GitHub returned an invalid file response." },
+        { status: 502 }
+      );
+    }
+    const githubBlob = blob as {
+      size?: unknown;
+      encoding?: unknown;
+      content?: unknown;
+    };
+
+    if (
+      typeof githubBlob.size !== "number" ||
+      githubBlob.size > MAX_FILE_SIZE
+    ) {
       return NextResponse.json(
         { error: "File exceeds the 500 KB viewing limit." },
         { status: 413 }
       );
     }
 
-    if (blob.encoding !== "base64" || !blob.content) {
+    if (
+      githubBlob.encoding !== "base64" ||
+      typeof githubBlob.content !== "string" ||
+      !githubBlob.content
+    ) {
       return NextResponse.json(
         { error: "Unsupported GitHub file encoding." },
         { status: 422 }
       );
     }
 
-    const content = Buffer.from(blob.content, "base64")
+    const content = Buffer.from(githubBlob.content, "base64")
       .toString("utf-8")
       .replace(/^\uFEFF/, "");
 
@@ -201,7 +286,7 @@ export async function GET(request: Request) {
         repository: `${owner}/${repo}`,
         path,
         sha,
-        size: blob.size,
+        size: githubBlob.size,
         content,
       },
       {
