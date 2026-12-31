@@ -1,18 +1,12 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/selimstone/repolens/readme-assets/screenshots/repolens-dashboard.png" alt="RepoLens canlı kontrol paneli" width="100%" />
+  <img src="https://raw.githubusercontent.com/selimstone/repolens/readme-assets/screenshots/repolens-dashboard.png" alt="RepoLens live dashboard" width="100%" />
 </p>
 
 <h1 align="center">RepoLens</h1>
 
-<p align="center">
-  <strong>Kod tabanınızın yapısını görün.</strong><br />
-  GitHub depolarını mimari, bağımlılık ve kod sağlığı açısından keşfedin.
-</p>
+<p align="center"><strong>See the structure of your codebase.</strong><br />Explore GitHub repositories through architecture, dependencies, and code health.</p>
 
-<p align="center">
-  <a href="https://repolenstwo.vercel.app">Canlı uygulama</a> ·
-  <a href="https://github.com/selimstone/repolens">Kaynak kodu</a>
-</p>
+<p align="center"><a href="https://repolenstwo.vercel.app">Live app</a> · <a href="https://github.com/selimstone/repolens">Source code</a></p>
 
 <p align="center">
   <img alt="Next.js 16.5.3" src="https://img.shields.io/badge/Next.js-16.5.3-20232a?logo=next.js" />
@@ -21,67 +15,65 @@
   <img alt="Supabase" src="https://img.shields.io/badge/Supabase-Auth%20%26%20Postgres-3ECF8E?logo=supabase&logoColor=white" />
 </p>
 
-<p align="center">
-  <a href="https://github.com/sponsors/selimstone">
-    <img src="https://img.shields.io/badge/Sponsor-Selim%20on%20GitHub-ea4aaa?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="GitHub üzerinden destek ol" />
-  </a>
-</p>
+<p align="center"><a href="https://github.com/sponsors/selimstone"><img src="https://img.shields.io/badge/Sponsor-Selim%20on%20GitHub-ea4aaa?style=for-the-badge&logo=githubsponsors&logoColor=white" alt="Sponsor Selim on GitHub" /></a></p>
 
-RepoLens, bir GitHub deposunu dosyalar, modüller ve bağımlılıklar arasında gezilebilen bir çalışma alanına dönüştürür. Statik analiz; mimari grafiği, kod sağlığı bulgularını ve dosya değişikliklerinin olası etkilerini anlamaya yardımcı olur.
+**Read this in:** [English](README.md) · [Türkçe](README.tr.md) · [Deutsch](README.de.md)
 
-## Neler sunar?
+RepoLens turns a GitHub repository into a workspace for exploring files, modules, and dependencies. Static analysis helps you understand architecture graphs, code health findings, and the potential impact of file changes.
 
-- **GitHub çalışma alanı:** GitHub hesabınızı bağlayın, erişebildiğiniz depoları listeleyin ve bir depoyu çalışma alanınız olarak seçin.
-- **Depo analizi:** Kaynak dosyalardaki import ilişkilerini, fonksiyonları, sınıfları, bileşenleri, karmaşıklığı ve ayrıştırma hatalarını inceleyin.
-- **Architecture Explorer:** Dosya bağımlılıklarını etkileşimli grafikte keşfedin; dosyaları arayın ve bağlantısız düğümleri görün.
-- **File Explorer:** Depo ağacında klasör ve dosyalara göz atın, yolları arayın, birden fazla dosyayı sekmelerde açın ve kodu renklendirilmiş olarak görüntüleyip kopyalayın.
-- **Code Health:** Döngüsel bağımlılıkları, çözümlenemeyen importları, olası kullanılmayan dosyaları, büyük ve karmaşık dosyaları ve sözdizimi hatalarını inceleyin.
-- **Impact Analysis:** Bir dosyanın doğrudan ve dolaylı bağımlılarını izleyerek olası değişiklik etkisini değerlendirin.
-- **GitHub etkinliği:** Hesap etkinliklerini filtreleyin ve tarihe göre sıralayın.
-- **Global arama:** Depolar, analiz edilmiş dosyalar ve bileşenler arasında arama yapın. `Ctrl+K` (macOS'te `⌘K`) ile açın; ok tuşlarıyla gezinin, `Enter` ile seçin, `Escape` ile kapatın.
-- **Ayarlar ve dil tercihi:** Hesap ve uygulama ayarlarını yönetin. Arayüz dilini seçin; tercih tarayıcıda saklanır.
-- **Uyumlu arayüz:** Masaüstü, tablet ve mobil ekranlarda çalışan koyu temalı çalışma alanı.
+## Features
 
-## Mimari ve veri akışı
+- **GitHub workspace:** Connect your GitHub account, list repositories you can access, and select one as your workspace.
+- **Repository analysis:** Inspect imports, functions, classes, components, complexity, and parsing errors in source files.
+- **Architecture Explorer:** Explore file dependencies in an interactive graph, search files, and identify disconnected nodes.
+- **File Explorer:** Browse the repository tree, search paths, open multiple files in tabs, and view or copy syntax-highlighted code.
+- **Code Health:** Review circular dependencies, unresolved imports, possibly unused files, large or complex files, and syntax errors.
+- **Impact Analysis:** Trace direct and transitive dependents of a file to assess potential change impact.
+- **GitHub activity:** Filter account activity and sort it by date.
+- **Global search:** Search repositories, analyzed files, and components. Open with `Ctrl+K` (`⌘K` on macOS); navigate with arrow keys, select with `Enter`, and close with `Escape`.
+- **Settings and language preference:** Manage account and app settings. The selected UI language preference is stored in the browser.
+- **Responsive UI:** A dark workspace designed for desktop, tablet, and mobile screens.
+
+## Architecture and data flow
 
 ```mermaid
 flowchart LR
-  U[Tarayıcı / React çalışma alanı] -->|Supabase oturumuyla| A[Next.js Route Handlers]
-  A -->|Kullanıcının GitHub sağlayıcı token'ı| G[GitHub REST API]
-  A -->|Seçili depo| S[Supabase Auth ve PostgreSQL]
-  G -->|Ağaç ve kaynak dosyalar| P[Statik analiz motoru]
-  P -->|Grafik, ölçümler ve bulgular| U
+  U[Browser / React workspace] -->|Supabase session| A[Next.js Route Handlers]
+  A -->|User GitHub provider token| G[GitHub REST API]
+  A -->|Selected repository| S[Supabase Auth and PostgreSQL]
+  G -->|Tree and source files| P[Static analysis engine]
+  P -->|Graph, metrics, and findings| U
   U --> C[Architecture Explorer · File Explorer · Code Health · Impact Analysis]
 ```
 
-Uygulama **Next.js App Router** üzerinde çalışır. `src/app/page.tsx` istemci tarafındaki ana çalışma alanını ve görünüm durumunu yönetir. `src/components/` altındaki bileşenler grafik, dosya gezgini, kod sağlığı, etki analizi ve GitHub bağlantısı gibi arayüz parçalarını sağlar.
+The app uses **Next.js App Router**. `src/app/page.tsx` manages the client-side workspace and view state; components under `src/components/` provide the graph, file browser, code health, impact analysis, and GitHub connection UI.
 
-GitHub OAuth, Supabase Auth üzerinden yürütülür. `src/app/auth/callback/route.ts` OAuth kodunu Supabase oturumuna dönüştürür. GitHub API çağrıları Next.js route handler'ları üzerinden yapılır; depoya erişim kullanıcının GitHub oturumundaki sağlayıcı token'ına bağlıdır. Uygulama token'ı `NEXT_PUBLIC_` ortam değişkeni olarak tanımlamaz.
+GitHub OAuth is handled through Supabase Auth. `src/app/auth/callback/route.ts` exchanges the OAuth code for a Supabase session. GitHub API requests go through Next.js route handlers and use the user's GitHub provider token; the token is not exposed as a `NEXT_PUBLIC_` environment variable.
 
-Analiz endpoint'i depo ağacını ve sınırlar dahilindeki kaynak blob'larını alır. JavaScript ve TypeScript dosyaları TypeScript Compiler API ile; Python, Java, Go ve Rust dosyaları Tree-sitter WASM ile ayrıştırılır. `src/lib/analyzer.ts` ortak ölçümleri ve bağımlılık çözümlemesini, `src/lib/polyglot-analyzer.ts` diğer dillerin ayrıştırmasını yürütür. Sonuçlar grafik ve bulgu görünümlerine aktarılır.
+The analysis endpoint fetches the repository tree and source blobs within defined limits. JavaScript and TypeScript are parsed with the TypeScript Compiler API; Python, Java, Go, and Rust use Tree-sitter WASM. `src/lib/analyzer.ts` handles shared metrics and dependency resolution, while `src/lib/polyglot-analyzer.ts` parses the other languages. Results are passed to graph and findings views.
 
-Seçili depo bilgisi `public.selected_repositories` tablosunda kullanıcı başına saklanır. Kaynak kodlar Supabase tablosuna kaydedilmez; analiz ve dosya içeriği istekler sırasında alınır ve çalışma alanında görüntülenir. Arayüz dili tercihi tarayıcıda tutulur.
+The selected repository is stored per user in `public.selected_repositories`. Source code is not stored in Supabase; analysis inputs and file contents are fetched on demand. The UI language preference is kept in the browser.
 
-### Önemli dizinler
+### Key directories
 
-| Yol | Sorumluluk |
+| Path | Responsibility |
 |---|---|
-| `src/app/` | App Router sayfaları, metadata ve API route handler'ları |
-| `src/app/api/github/` | GitHub depo, etkinlik, ağaç, dosya ve analiz API'leri |
-| `src/app/auth/callback/` | Supabase OAuth callback'i |
-| `src/components/` | Çalışma alanı ve analiz görünümleri |
-| `src/lib/analyzer.ts` | TypeScript/JavaScript ve ortak analiz mantığı |
-| `src/lib/polyglot-analyzer.ts` | Tree-sitter tabanlı çok dilli analiz |
-| `src/lib/supabase/` | Tarayıcı ve sunucu Supabase istemcileri |
-| `supabase/migrations/` | Veritabanı güvenlik ve şema geçişleri |
-| `tests/` | Node.js testleri |
-| `.github/workflows/` | CI ve README ekran görüntüsü iş akışları |
+| `src/app/` | App Router pages, metadata, and API route handlers |
+| `src/app/api/github/` | GitHub repository, activity, tree, file, and analysis APIs |
+| `src/app/auth/callback/` | Supabase OAuth callback |
+| `src/components/` | Workspace and analysis views |
+| `src/lib/analyzer.ts` | Shared TypeScript/JavaScript analysis |
+| `src/lib/polyglot-analyzer.ts` | Tree-sitter-based multi-language analysis |
+| `src/lib/supabase/` | Browser and server Supabase clients |
+| `supabase/migrations/` | Database security and schema migrations |
+| `tests/` | Node.js tests |
+| `.github/workflows/` | CI and README screenshot workflows |
 
-## Dil desteği
+## Language support
 
-### Statik analiz
+### Static analysis
 
-| Dil | Uzantılar | Ayrıştırıcı |
+| Language | Extensions | Parser |
 |---|---|---|
 | JavaScript | `.js`, `.jsx` | TypeScript Compiler API |
 | TypeScript | `.ts`, `.tsx` | TypeScript Compiler API |
@@ -90,47 +82,40 @@ Seçili depo bilgisi `public.selected_repositories` tablosunda kullanıcı baş�
 | Go | `.go` | Tree-sitter WASM |
 | Rust | `.rs` | Tree-sitter WASM |
 
-Analiz; statik importları, dosya/metrik bilgilerini ve dilin desteklediği yapıları çıkarır. Bu bir derleyici veya tam dil semantiği analizi değildir. Dinamik yükleme, framework tarafından örtük kullanılan dosyalar ve bazı dil özellikleri statik bağımlılık grafiğinde görünmeyebilir. Bu nedenle “unused” bulgusu silme önerisi değil, inceleme ipucudur.
+Analysis extracts static imports, file/metric information, and supported language constructs. It is not a compiler or a complete semantic analysis. Dynamic loading, framework-implicit files, and some language features may not appear in the static dependency graph. An “unused” finding is a review hint, not a deletion recommendation.
 
-### Dosya görüntüleme
+### File viewing
 
-File Explorer ayrıca yaygın yapılandırma, dokümantasyon, web, script ve veritabanı dosyalarını görüntüleyebilir. Örnekler: JSON/YAML/TOML, Markdown, CSS/HTML/SVG, shell/PowerShell, SQL, GraphQL ve proje manifestleri. Dosya görüntüleme desteği, bu dosyaların statik analiz edildiği anlamına gelmez.
+The File Explorer can also display common configuration, documentation, web, scripting, and database files, including JSON/YAML/TOML, Markdown, CSS/HTML/SVG, shell/PowerShell, SQL, GraphQL, and project manifests. View support does not imply static-analysis support.
 
-### Arayüz dilleri
+The UI is available in English, Turkish, German, and French. Dates and numbers are formatted for the selected UI language.
 
-- English
-- Türkçe
-- Deutsch
-- Français
+## Technology stack
 
-Tarih ve sayılar seçili arayüz diline göre biçimlendirilir.
-
-## Teknoloji yığını
-
-| Katman | Teknoloji |
+| Layer | Technology |
 |---|---|
-| Uygulama | Next.js 16 App Router, React 19, TypeScript |
-| Stil | Tailwind CSS 4 ve özel tasarım token'ları |
-| Kimlik doğrulama ve veri | Supabase Auth, PostgreSQL, `@supabase/ssr` |
-| GitHub entegrasyonu | GitHub OAuth ve REST API |
-| JS/TS analizi | TypeScript Compiler API |
-| Çok dilli analiz | `web-tree-sitter`, Tree-sitter WASM grammars |
-| Grafik | React Flow (`@xyflow/react`) ve Dagre |
-| Kod renklendirme | Shiki |
-| İkonlar | Lucide React |
-| Dağıtım | Vercel |
-| Otomasyon | GitHub Actions, Node.js testleri ve Playwright smoke testleri |
+| App | Next.js 16 App Router, React 19, TypeScript |
+| Styling | Tailwind CSS 4 and custom design tokens |
+| Auth and data | Supabase Auth, PostgreSQL, `@supabase/ssr` |
+| GitHub integration | GitHub OAuth and REST API |
+| JS/TS analysis | TypeScript Compiler API |
+| Multi-language analysis | `web-tree-sitter`, Tree-sitter WASM grammars |
+| Graph | React Flow (`@xyflow/react`) and Dagre |
+| Code highlighting | Shiki |
+| Icons | Lucide React |
+| Deployment | Vercel |
+| Automation | GitHub Actions, Node.js tests, and Playwright smoke tests |
 
-## Yerel geliştirme
+## Local development
 
-### Gereksinimler
+### Requirements
 
-- Node.js 22 veya üzeri
+- Node.js 22 or later
 - npm
-- Bir Supabase projesi
-- GitHub OAuth uygulaması
+- A Supabase project
+- A GitHub OAuth app
 
-### Kurulum
+### Install
 
 ```bash
 git clone https://github.com/selimstone/repolens.git
@@ -138,22 +123,22 @@ cd repolens
 npm ci
 ```
 
-Proje kökünde `.env.local` dosyası oluşturun:
+Create `.env.local` in the project root:
 
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://PROJECT_REF.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=YOUR_SUPABASE_PUBLISHABLE_KEY
 ```
 
-Eski kurulumlar için `NEXT_PUBLIC_SUPABASE_ANON_KEY` desteklenmeye devam eder; yeni kurulumlarda publishable key tercih edin. Service-role anahtarını, GitHub OAuth client secret'ını veya kullanıcı erişim token'larını `NEXT_PUBLIC_` değişkenlerine koymayın ve kaynak kontrolüne eklemeyin.
+`NEXT_PUBLIC_SUPABASE_ANON_KEY` remains supported for older setups; use a publishable key for new setups. Never put a service-role key, GitHub OAuth client secret, or user access token in a `NEXT_PUBLIC_` variable or commit it to source control.
 
-### Supabase ve GitHub OAuth
+### Supabase and GitHub OAuth setup
 
-1. Supabase projesi oluşturup proje URL'sini ve publishable key'i alın.
-2. Supabase Authentication içinde GitHub sağlayıcısını etkinleştirin ve GitHub OAuth uygulamanızın client ID/secret değerlerini sağlayıcı ayarlarına girin.
-3. Supabase'in gösterdiği OAuth callback URL'sini GitHub OAuth uygulamasının authorization callback URL'si olarak ekleyin.
-4. Supabase redirect URL allow-list'ine yerel adresi (`http://localhost:3000/auth/callback`) ve üretim adresini (`https://repolenstwo.vercel.app/auth/callback`) ekleyin.
-5. `public.selected_repositories` tablosunu oluşturun. Mevcut migration tabloyu oluşturmuyor; tablo zaten varsa bu adımı atlayın. Beklenen temel yapı:
+1. Create a Supabase project and get its project URL and publishable key.
+2. Enable the GitHub provider in Supabase Authentication and enter your GitHub OAuth app's client ID and secret.
+3. Add the OAuth callback URL shown by Supabase as the authorization callback URL in your GitHub OAuth app.
+4. Add `http://localhost:3000/auth/callback` and `https://repolenstwo.vercel.app/auth/callback` to the Supabase redirect URL allow-list.
+5. Create the `public.selected_repositories` table. The existing migration does not create this table; skip this step if it already exists. Expected base schema:
 
 ```sql
 create table public.selected_repositories (
@@ -170,19 +155,11 @@ create table public.selected_repositories (
 );
 ```
 
-6. `supabase/migrations/20261225095529_harden_selected_repositories_access.sql` migration'ını uygulayın. Bu migration RLS'yi etkinleştirir, Data API izinlerini sınırlar ve CRUD politikalarını `auth.uid()` ile kullanıcıya bağlar.
+6. Apply `supabase/migrations/20261225095529_harden_selected_repositories_access.sql`. It enables RLS, restricts Data API privileges, and ties CRUD policies to each user through `auth.uid()`.
 
-GitHub bağlantısı `read:user repo` scope'larını ister. Kullanıcı GitHub'a bağlandıktan sonra uygulama hesabın erişebildiği depoları ve etkinlikleri alabilir.
+The GitHub connection requests the `read:user repo` scopes. Start the development server with `npm run dev` and open `http://localhost:3000`.
 
-### Geliştirme sunucusu
-
-```bash
-npm run dev
-```
-
-`http://localhost:3000` adresini açın.
-
-### Kontroller
+### Checks
 
 ```bash
 npm test
@@ -191,47 +168,46 @@ npx tsc --noEmit
 npm run build
 ```
 
-GitHub Actions; test, lint, TypeScript kontrolü, production build ve tarayıcı smoke testlerini çalıştırır. Başarılı `main` CI çalışmasının ardından ayrı workflow üretim arayüzünün ekran görüntüsünü alıp `readme-assets` dalındaki görseli yeniler.
+GitHub Actions runs tests, lint, TypeScript checks, a production build, and browser smoke tests. After a successful `main` CI run, a separate workflow refreshes the production UI screenshot in the `readme-assets` branch.
 
-## API rotaları
+## API routes
 
-| Metot ve yol | Amaç |
+| Method and path | Purpose |
 |---|---|
-| `GET /api/github/repos` | Kullanıcının erişebildiği GitHub depolarını listeler |
-| `GET /api/github/activity?locale=en` | GitHub etkinliklerini getirir ve arayüz diline göre metin üretir |
-| `GET /api/github/tree?owner=...&repo=...&branch=...` | Desteklenen kaynak dosyaların depo ağacını döndürür |
-| `POST /api/github/analyze` | Bir dalı analiz eder; JSON gövdesi `owner`, `repo` ve isteğe bağlı `branch` alanlarını alır |
-| `GET /api/github/file?...` | İstenen dosyayı doğrulanmış tree/path/blob eşleşmesi ve boyut sınırıyla getirir |
-| `GET /auth/callback?code=...` | OAuth kodunu Supabase oturumuna dönüştürür |
+| `GET /api/github/repos` | Lists GitHub repositories accessible to the user |
+| `GET /api/github/activity?locale=en` | Fetches GitHub activity and formats descriptions for the requested UI language |
+| `GET /api/github/tree?owner=...&repo=...&branch=...` | Returns the tree of supported source files |
+| `POST /api/github/analyze` | Analyzes a branch; JSON body accepts `owner`, `repo`, and optional `branch` |
+| `GET /api/github/file?...` | Fetches a file after validating its tree/path/blob match and enforcing size limits |
+| `GET /auth/callback?code=...` | Exchanges an OAuth code for a Supabase session |
 
-GitHub proxy rotaları oturum ve GitHub erişim token'ı gerektirir. API route'ları GitHub host'una sabit istekler yapar; kullanıcı girdileri depo, dal ve dosya parametreleri olarak doğrulanır.
+GitHub proxy routes require a session and GitHub access token. API routes call a fixed GitHub host; repository, branch, and file inputs are validated.
 
-## Analiz sınırları
+## Analysis limits
 
-GitHub API yükünü ve sunucu belleği kullanımını sınırlamak için:
+To limit GitHub API usage and server memory:
 
-- Depo listeleme en fazla 10 sayfa, yani 1.000 depo getirir.
-- Ağaç endpoint'i 20.000 girdiden büyük veya GitHub tarafından kesilmiş ağaçları reddeder.
-- Bir analiz en fazla 200 kaynak dosyasını işler.
-- Tek kaynak dosyası en fazla 500 KiB olabilir; toplam indirilen analiz içeriği 5 MiB ile sınırlıdır.
-- Blob indirmeleri en fazla 8 eşzamanlı işçiyle yürütülür; istekler timeout ve sınırlı retry kullanır.
-- File Explorer'da tek dosya görüntüleme sınırı 500 KiB'dir. Blob yanıtı akış sırasında ayrıca sınırlandırılır.
+- Repository listing fetches at most 10 pages (1,000 repositories).
+- The tree endpoint rejects trees with more than 20,000 entries or trees truncated by GitHub.
+- Each analysis processes at most 200 source files.
+- A source file is limited to 500 KiB; total downloaded analysis content is limited to 5 MiB.
+- Blob downloads use at most 8 concurrent workers, timeouts, and limited retries.
+- File Explorer limits an individual file to 500 KiB and enforces the blob response limit while streaming.
 
-Büyük depolar File Explorer'da daha geniş kapsamda gezilebilir; statik analiz ise kapsama bilgisiyle dönen seçilmiş kaynak kümesini işler. Analiz dışındaki yapılandırma ve dokümantasyon dosyaları analiz limitlerine dahil edilmez.
+Larger repositories can be browsed more broadly in File Explorer, while static analysis processes a selected source set and reports coverage. Configuration and documentation files outside the analysis set do not count toward analysis limits.
 
-## Güvenlik ve veri kullanımı
+## Security and data use
 
-- GitHub API erişimi, oturum açmış kullanıcının GitHub yetkileriyle sınırlandırılır.
-- GitHub token'ı public environment variable olarak kullanılmaz; OAuth client secret ve Supabase service-role key sunucu tarafında gizli tutulmalıdır.
-- `selected_repositories` tablosunda RLS açık olmalı; her satırın `user_id` değeri oturum kullanıcısıyla eşleşmelidir.
-- Dosya endpoint'i istenen yol ile blob SHA'sını analiz edilmiş depo ağacında eşleştirir ve dosya/yanıt boyutlarını sınırlar.
-- `.env.local`, OAuth secret'ları, service-role key'leri veya kullanıcı token'larını commit etmeyin.
+- GitHub API access is limited to the signed-in user's GitHub permissions.
+- The GitHub token is not a public environment variable. Keep the OAuth client secret and Supabase service-role key server-side.
+- RLS must be enabled on `selected_repositories`, and each row's `user_id` must match the signed-in user.
+- The file endpoint matches the requested path and blob SHA against the analyzed repository tree and limits file/response sizes.
+- Do not commit `.env.local`, OAuth secrets, service-role keys, or user tokens.
 
-## Canlı uygulama
+## Links
 
-- Uygulama: [repolenstwo.vercel.app](https://repolenstwo.vercel.app)
-- Kaynak kodu: [github.com/selimstone/repolens](https://github.com/selimstone/repolens)
+- Live app: [repolenstwo.vercel.app](https://repolenstwo.vercel.app)
+- Source code: [github.com/selimstone/repolens](https://github.com/selimstone/repolens)
 
 ---
-
-<p align="center"><sub>Kodunuzu yalnızca gezmek değil, anlamak için.</sub></p>
+<p align="center"><sub>Not just browse your code. Understand it.</sub></p>
