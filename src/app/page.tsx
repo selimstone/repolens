@@ -86,6 +86,7 @@ type AnalysisResult = {
   repository: string;
   branch: string;
   commitSha: string;
+  treeSha: string;
   analyzedAt: string;
 
   summary: {
@@ -1568,6 +1569,7 @@ onClick={() => {
       key={`${analysisResult.repository}:${analysisResult.commitSha}`}
       owner={analysisResult.repository.split("/")[0]}
       repo={analysisResult.repository.split("/")[1]}
+      treeSha={analysisResult.treeSha}
       files={analysisResult.files}
       repositoryTree={analysisResult.repositoryTree}
       fileNavigationRequest={fileNavigationRequest}

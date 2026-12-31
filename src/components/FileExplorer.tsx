@@ -46,6 +46,7 @@ type FileNavigationRequest = {
 type FileExplorerProps = {
   owner?: string;
   repo?: string;
+  treeSha?: string;
   files?: ExplorerFile[];
   repositoryTree?: RepositoryTreeEntry[];
   demo?: boolean;
@@ -320,6 +321,7 @@ function formatSize(bytes: number) {
 export default function FileExplorer({
   owner = "",
   repo = "",
+  treeSha = "",
   files = [],
   repositoryTree = [],
   demo = false,
@@ -505,6 +507,7 @@ export default function FileExplorer({
         repo,
         sha: file.sha,
         path: file.path,
+        treeSha,
       });
 
       const response = await fetch(
@@ -545,7 +548,7 @@ export default function FileExplorer({
         )
       );
     }
-  }, [tabs, demo, owner, repo, t]);
+  }, [tabs, demo, owner, repo, treeSha, t]);
 
   useEffect(() => {
     if (!fileNavigationRequest) return;
